@@ -1,0 +1,2538 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 社媒分析助手 · 社媒分析看板</title>
+<style>
+/* ============ Design tokens (validated dataviz palette) ============ */
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface-1: #ffffff;
+  --surface-2: #f3f3f3;
+  --surface-hover: #f5f5f5;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --text-tertiary: #737373;
+  --grid: #e7e7e7;
+  --baseline: #c2c2c2;
+  --border: rgba(11,11,11,0.10);
+  --border-strong: rgba(11,11,11,0.18);
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-1-soft: rgba(37,125,224,0.12);
+  --series-2-soft: rgba(244,114,48,0.12);
+  --series-3-soft: rgba(0,184,148,0.12);
+  --focus: #257de0;
+  --good-text: #006c10;
+  --shadow: 0 1px 2px rgba(11,11,11,0.04), 0 6px 20px rgba(11,11,11,0.04);
+  --radius: 12px;
+  --font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface-1: #191919;
+  --surface-2: #232323;
+  --surface-hover: #252525;
+  --text-primary: #efefef;
+  --text-secondary: #9c9c9c;
+  --text-tertiary: #8f8f8f;
+  --grid: #303030;
+  --baseline: #474747;
+  --border: rgba(255,255,255,0.10);
+  --border-strong: rgba(255,255,255,0.20);
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-1-soft: rgba(51,140,237,0.16);
+  --series-2-soft: rgba(231,102,36,0.16);
+  --series-3-soft: rgba(0,168,136,0.16);
+  --focus: #338ced;
+  --good-text: #53c556;
+  --shadow: 0 1px 2px rgba(0,0,0,0.35), 0 8px 24px rgba(0,0,0,0.28);
+}
+
+/* ============ Base ============ */
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text-primary);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, h4, p, ul, ol, dl, dd, dt, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+a { color: inherit; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+img { max-width: 100%; display: block; }
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+::selection { background: var(--series-1-soft); }
+.app {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 0 24px 56px;
+}
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+
+/* ============ Header ============ */
+.page-header { padding: 28px 0 18px; }
+.header-top {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 20px;
+}
+.eyebrow {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase;
+  color: var(--text-secondary); margin-bottom: 6px;
+}
+h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
+.subtitle { margin-top: 8px; font-size: 13px; color: var(--text-secondary); max-width: 980px; }
+.meta-line { margin-top: 4px; font-size: 12px; color: var(--text-tertiary); }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-primary);
+  font-size: 13px; font-weight: 500; line-height: 1.2;
+  transition: background .15s ease, border-color .15s ease;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--surface-2); border-color: var(--border-strong); }
+.btn.ghost { background: transparent; }
+.btn.small { padding: 5px 9px; font-size: 12px; }
+.btn[aria-pressed="true"], .btn.active {
+  background: var(--series-1-soft); border-color: var(--series-1); font-weight: 600;
+}
+.btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.btn.icon-only { padding: 6px 8px; }
+.btn svg { width: 15px; height: 15px; flex: none; }
+
+/* ============ Data gaps panel ============ */
+.gaps-panel {
+  margin-top: 16px; background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow);
+}
+.gaps-head {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+}
+.gaps-title { font-size: 13px; font-weight: 700; }
+.gaps-hint { font-size: 12px; color: var(--text-secondary); }
+.gaps-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 18px;
+}
+@media (max-width: 900px) { .gaps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .gaps-grid { grid-template-columns: 1fr; } }
+.gap-item { font-size: 12px; line-height: 1.45; }
+.gap-item .gap-label { font-weight: 600; color: var(--text-primary); }
+.gap-item code {
+  font-size: 11px; color: var(--text-secondary); background: var(--surface-2);
+  border-radius: 4px; padding: 1px 5px; margin-left: 4px;
+}
+.gap-item .gap-reason { color: var(--text-secondary); }
+.gaps-note {
+  margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--grid);
+  font-size: 12px; color: var(--text-secondary);
+}
+
+/* ============ Sticky filter bar ============ */
+.filter-bar {
+  position: sticky; top: 0; z-index: 30;
+  background: var(--surface-1);
+  background: color-mix(in srgb, var(--surface-1) 92%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  margin: 0 -24px; padding: 10px 24px;
+}
+.filter-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px;
+  max-width: 1432px; margin: 0 auto;
+}
+.filter-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.filter-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip-btn {
+  padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-primary); font-size: 12px;
+  line-height: 1.35; transition: background .15s ease, border-color .15s ease;
+}
+.chip-btn:hover { background: var(--surface-2); }
+.chip-btn[aria-pressed="true"] {
+  background: var(--series-1-soft); border-color: var(--series-1);
+  box-shadow: inset 0 0 0 1px var(--series-1); font-weight: 600;
+}
+.chip-static {
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px;
+  border-radius: 999px; border: 1px dashed var(--border-strong);
+  background: transparent; color: var(--text-secondary); font-size: 12px; white-space: nowrap;
+}
+.filter-meta {
+  margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.data-version {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
+  color: var(--text-primary); background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 5px 10px; white-space: nowrap;
+}
+.data-version .pulse-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--series-1); flex: none;
+}
+
+/* ============ Sections & cards ============ */
+main { display: flex; flex-direction: column; gap: 28px; margin-top: 24px; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.section-head h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.section-sub { font-size: 12px; color: var(--text-secondary); }
+.card {
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.card-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 10px 14px; padding: 16px 18px 12px; flex-wrap: wrap;
+}
+.card-title { font-size: 15px; font-weight: 650; line-height: 1.3; }
+.card-sub { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
+.card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.card-body { padding: 4px 18px 18px; }
+.card-footnote { font-size: 11px; color: var(--text-tertiary); margin-top: 10px; }
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; padding: 26px 16px; text-align: center;
+  background: var(--surface-2); border: 1px dashed var(--border-strong);
+  border-radius: 10px; color: var(--text-secondary); font-size: 13px;
+}
+.empty-state .icon { width: 26px; height: 26px; color: var(--text-tertiary); }
+.empty-state .es-title { font-size: 14px; font-weight: 650; color: var(--text-primary); }
+.empty-state .es-reason { font-size: 12px; max-width: 420px; }
+
+/* ============ Cooperation ============ */
+.coop-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.coop-acc { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+.coop-acc-head { display: flex; align-items: center; gap: 10px 14px; padding: 12px 14px; flex-wrap: wrap; }
+.coop-acc-main { display: flex; align-items: center; gap: 10px; min-width: 220px; flex: 1 1 260px; }
+.coop-acc-name { font-size: 13.5px; font-weight: 650; text-decoration: none; }
+.coop-acc-name:hover { text-decoration: underline; }
+.coop-acc-meta { font-size: 11.5px; color: var(--text-secondary); display: flex; flex-wrap: wrap; gap: 3px 8px; margin-top: 2px; align-items: center; }
+.coop-acc-figures { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.coop-fig { display: flex; flex-direction: column; gap: 1px; min-width: 64px; }
+.coop-fig .lbl { font-size: 10.5px; color: var(--text-secondary); }
+.coop-fig .val { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.coop-status { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 650; border: 1px solid var(--border); white-space: nowrap; }
+.coop-status.hot { background: var(--series-1-soft); color: var(--text-primary); border-color: var(--series-1); }
+.coop-status.cold { background: var(--surface-2); color: var(--text-secondary); }
+.coop-deals { border-top: 1px solid var(--grid); padding: 0 14px 12px; overflow-x: auto; }
+.coop-deals table.data-table { min-width: 760px; font-size: 12px; }
+.coop-deals .data-table thead th { border-top: none; }
+.coop-note { padding: 10px 14px; font-size: 12px; color: var(--text-secondary); border-top: 1px solid var(--grid); }
+.coop-legend { font-size: 11.5px; color: var(--text-tertiary); margin-top: 8px; }
+
+/* ============ Overview KPI ============ */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(172px, 1fr)); gap: 10px;
+}
+.kpi-grid + .kpi-grid { margin-top: 10px; }
+.kpi {
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 10px; padding: 13px 15px; box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 4px; min-width: 0;
+}
+.kpi-label { font-size: 12px; color: var(--text-secondary); display: flex; align-items: center; gap: 5px; }
+.kpi-value {
+  font-size: 23px; font-weight: 650; line-height: 1.18; letter-spacing: -0.02em;
+  font-variant-numeric: proportional-nums; overflow-wrap: anywhere;
+}
+.kpi-hint { font-size: 11px; color: var(--text-tertiary); }
+.kpi.secondary { background: transparent; box-shadow: none; border-style: dashed; }
+.kpi.secondary .kpi-value { font-size: 15px; font-weight: 550; color: var(--text-secondary); letter-spacing: 0; }
+.kpi.muted { background: var(--page); box-shadow: none; border-style: dashed; }
+.kpi .no-data { color: var(--text-secondary); }
+.notes-box {
+  margin-top: 12px; background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px 14px; display: flex; gap: 10px; align-items: flex-start;
+}
+.notes-box .notes-label { font-size: 12px; font-weight: 700; color: var(--text-secondary); white-space: nowrap; }
+.notes-list { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; color: var(--text-secondary); }
+.notes-list li::before { content: "·"; margin-right: 6px; color: var(--text-tertiary); }
+
+/* ============ Trend ============ */
+.trend-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.seg-control {
+  display: inline-flex; padding: 3px; gap: 2px; background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: 9px;
+}
+.seg-control button {
+  border: 1px solid transparent; background: transparent; border-radius: 6px;
+  padding: 5px 11px; font-size: 12px; color: var(--text-secondary); white-space: nowrap;
+}
+.seg-control button:hover { color: var(--text-primary); }
+.seg-control button[aria-pressed="true"] {
+  background: var(--surface-1); color: var(--text-primary); font-weight: 650;
+  border-color: var(--border); box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+}
+.trend-chart-wrap { width: 100%; min-height: 320px; }
+.trend-svg { display: block; width: 100%; height: 320px; touch-action: none; }
+.trend-svg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
+.trend-grid { stroke: var(--grid); stroke-width: 1; }
+.trend-axis { stroke: var(--baseline); stroke-width: 1; }
+.trend-line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trend-area { fill: var(--series-1-soft); stroke: none; }
+.trend-tick { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.trend-cross { stroke: var(--baseline); stroke-width: 1; pointer-events: none; }
+.trend-dot { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2; pointer-events: none; }
+.trend-peak-label { fill: var(--text-secondary); font-size: 11px; font-weight: 600; pointer-events: none; }
+.trend-summary { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+.trend-summary b { color: var(--text-primary); font-weight: 600; }
+
+/* ============ Distribution cards & bar lists ============ */
+.dist-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.aud-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.dist-card { display: flex; flex-direction: column; min-width: 0; }
+.dist-card .card-body { flex: 1; }
+.bar-list { display: flex; flex-direction: column; gap: 1px; }
+.bar-row {
+  display: grid; grid-template-columns: minmax(88px, 31%) minmax(0, 1fr);
+  gap: 12px; align-items: center; padding: 5px 8px; border-radius: 7px;
+  transition: background .12s ease;
+}
+.bar-row:hover, .bar-row:focus-visible { background: var(--surface-hover); outline: none; }
+.bar-row:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
+.bar-label { font-size: 12.5px; line-height: 1.35; color: var(--text-primary); overflow-wrap: anywhere; }
+.bar-label .bar-sub { color: var(--text-secondary); font-size: 11.5px; }
+.bar-plot { position: relative; height: 18px; }
+.bar-fill {
+  position: absolute; left: 0; top: 3px; height: 12px; max-height: 24px;
+  background: var(--series-1); border-radius: 0 4px 4px 0;
+  transition: width .25s ease, filter .12s ease; min-width: 0;
+}
+.bar-row:hover .bar-fill, .bar-row:focus-visible .bar-fill { filter: brightness(1.14); }
+.bar-val {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  font-size: 11.5px; color: var(--text-primary); white-space: nowrap;
+  font-variant-numeric: tabular-nums; line-height: 1;
+}
+.bar-empty-baseline { position: absolute; left: 0; top: 3px; bottom: 3px; width: 1px; background: var(--grid); }
+
+/* Segmented bar */
+.seg-bar { display: flex; gap: 2px; height: 28px; width: 100%; margin: 4px 0 14px; }
+.seg {
+  height: 100%; border-radius: 4px; display: flex; align-items: center;
+  padding-left: 8px; min-width: 2px; flex-basis: 0;
+}
+.seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.seg-label {
+  color: #ffffff; font-size: 12px; font-weight: 650; white-space: nowrap;
+  font-variant-numeric: tabular-nums; line-height: 1;
+}
+.seg-label.is-hidden { display: none; }
+.seg-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-primary); }
+.legend-item .swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.legend-item .legend-val { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.legend-item .legend-share { color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.legend-item .legend-share[hidden] { display: none; }
+
+/* ============ Top 5 ============ */
+.top-block + .top-block { margin-top: 16px; }
+.tabs { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; }
+.tabs [role="tab"] {
+  border: 1px solid transparent; background: transparent; border-radius: 6px;
+  padding: 5px 11px; font-size: 12px; color: var(--text-secondary); white-space: nowrap;
+}
+.tabs [role="tab"]:hover { color: var(--text-primary); }
+.tabs [role="tab"][aria-selected="true"] {
+  background: var(--surface-1); color: var(--text-primary); font-weight: 650;
+  border-color: var(--border); box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+}
+.top5-videos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding: 4px 18px 18px; }
+.top-video-card {
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface-1);
+  display: flex; flex-direction: column; overflow: hidden; min-width: 0;
+}
+.tv-media { position: relative; }
+.thumb-wrap {
+  position: relative; display: grid; place-items: center; overflow: hidden;
+  background: var(--surface-2); aspect-ratio: 16 / 9; width: 100%;
+}
+.thumb-wrap img { width: 100%; height: 100%; object-fit: cover; position: relative; z-index: 1; }
+.thumb-fallback {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  color: var(--text-tertiary); font-size: 18px; z-index: 0;
+}
+.rank-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 26px; height: 22px; padding: 0 6px; border-radius: 6px;
+  background: var(--surface-1); border: 1px solid var(--border);
+  font-size: 11px; font-weight: 700; color: var(--text-primary);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.tv-media .rank-badge {
+  position: absolute; top: 8px; left: 8px; z-index: 2;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.18);
+}
+.tv-body { padding: 10px 11px 12px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+.tv-title {
+  font-size: 13px; font-weight: 600; line-height: 1.4; text-decoration: none;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  min-height: 2.8em;
+}
+.tv-title:hover { text-decoration: underline; }
+.tv-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 11px; color: var(--text-secondary); }
+.tv-meta .tv-channel { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 5px;
+  background: var(--surface-2); border: 1px solid var(--border); font-size: 10.5px;
+  font-weight: 600; color: var(--text-secondary); white-space: nowrap; line-height: 1.5;
+}
+.badge .badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-tertiary); flex: none; }
+.tv-stats {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px;
+  margin-top: auto; padding-top: 8px; border-top: 1px solid var(--grid);
+}
+.stat-cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.stat-cell dt { font-size: 10.5px; color: var(--text-secondary); }
+.stat-cell dd { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.top-channel-list { display: flex; flex-direction: column; gap: 8px; padding: 4px 18px 18px; }
+.top-channel-row {
+  display: grid; grid-template-columns: 28px 42px minmax(140px, 1.25fr) minmax(0, 2.4fr);
+  gap: 10px 14px; align-items: center; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface-1);
+}
+.avatar-wrap {
+  width: 42px; height: 42px; border-radius: 50%; overflow: hidden; position: relative;
+  display: grid; place-items: center; background: var(--surface-2); flex: none;
+}
+.avatar-wrap img { width: 100%; height: 100%; object-fit: cover; position: relative; z-index: 1; }
+.avatar-wrap .avatar-fallback { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; font-weight: 650; color: var(--text-secondary); z-index: 0; }
+.avatar-wrap.sm { width: 32px; height: 32px; }
+.tc-main { min-width: 0; }
+.tc-name { font-size: 13.5px; font-weight: 650; text-decoration: none; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-name:hover { text-decoration: underline; }
+.tc-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 11px; color: var(--text-secondary); margin-top: 3px; }
+.tc-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 10px; margin: 0; }
+.tc-stats .stat-cell dd { font-size: 12.5px; }
+
+/* ============ Hashtag ============ */
+.hashtag-layout { display: flex; flex-direction: column; gap: 18px; }
+.sub-heading { font-size: 13px; font-weight: 650; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.sub-heading .sub-note { font-size: 11px; font-weight: 400; color: var(--text-secondary); }
+.hashtag-table-wrap { border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; }
+
+/* ============ Tables ============ */
+.table-card { min-width: 0; }
+.table-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.search-wrap { position: relative; display: inline-flex; align-items: center; }
+.search-wrap svg { position: absolute; left: 9px; width: 14px; height: 14px; color: var(--text-tertiary); pointer-events: none; }
+.search-input {
+  width: 250px; max-width: 100%; padding: 7px 10px 7px 29px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+  font-size: 12.5px; line-height: 1.3;
+}
+.search-input::placeholder { color: var(--text-tertiary); }
+.search-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.count-badge { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+.table-wrap { overflow-x: auto; padding: 0 18px 4px; }
+.table-wrap.flush { padding: 0; }
+table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 860px; }
+table.data-table.compact { min-width: 520px; }
+.data-table thead th {
+  text-align: left; font-size: 11.5px; font-weight: 650; color: var(--text-secondary);
+  padding: 8px 9px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  background: var(--surface-2); white-space: nowrap; vertical-align: middle;
+}
+.data-table thead th:first-child { border-top-left-radius: 8px; }
+.data-table thead th:last-child { border-top-right-radius: 8px; }
+.data-table th.num, .data-table td.num { text-align: right; }
+.data-table tbody td { padding: 8px 9px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table tbody tr:hover { background: var(--surface-hover); }
+.data-table td.num, .data-table td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.data-table td.fixed-num { white-space: nowrap; }
+.table-sort-btn {
+  display: inline-flex; align-items: center; gap: 4px; background: none; border: none;
+  padding: 2px 0; color: inherit; font: inherit; font-weight: inherit; white-space: nowrap;
+}
+.table-sort-btn:hover { color: var(--text-primary); }
+.table-sort-btn .sort-ind { font-size: 9px; color: var(--text-tertiary); width: 9px; display: inline-block; }
+.table-sort-btn[data-active="true"] { color: var(--text-primary); }
+.table-sort-btn[data-active="true"] .sort-ind { color: var(--text-primary); }
+.table-empty { text-align: center; padding: 28px 12px !important; color: var(--text-secondary); font-size: 13px; }
+.cell-video { display: flex; align-items: center; gap: 9px; min-width: 240px; max-width: 360px; }
+.thumb-wrap.mini { width: 68px; height: 38px; border-radius: 6px; flex: none; aspect-ratio: auto; }
+.thumb-wrap.mini .thumb-fallback { font-size: 12px; }
+.cell-title {
+  font-weight: 550; font-size: 12.5px; line-height: 1.38; text-decoration: none;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.cell-title:hover { text-decoration: underline; }
+.cell-channel { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.cell-channel-wrap { max-width: 190px; }
+.cell-cats { max-width: 230px; white-space: normal; line-height: 1.4; color: var(--text-secondary); font-size: 11.5px; }
+.cell-avatar-name { display: flex; align-items: center; gap: 8px; min-width: 150px; max-width: 240px; }
+.cell-avatar-name a { text-decoration: none; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell-avatar-name a:hover { text-decoration: underline; }
+.table-footer {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 8px 16px; padding: 10px 18px 16px;
+}
+.pager { display: inline-flex; align-items: center; gap: 6px; }
+.pager-info { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; padding: 0 4px; white-space: nowrap; }
+.table-summary { font-size: 12px; color: var(--text-secondary); }
+.trend-table-wrap { max-height: 420px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+.trend-table-wrap table.data-table { min-width: 620px; }
+.trend-table-wrap thead th { position: sticky; top: 0; z-index: 1; }
+
+/* ============ Audience cards ============ */
+.aud-card { display: flex; flex-direction: column; min-width: 0; }
+.coverage-note {
+  font-size: 11.5px; color: var(--text-secondary); background: var(--surface-2);
+  border-radius: 7px; padding: 6px 9px; margin-bottom: 10px; line-height: 1.45;
+}
+.coverage-note b { color: var(--text-primary); font-weight: 600; }
+.aud-meta { margin-top: 10px; font-size: 11.5px; color: var(--text-secondary); line-height: 1.5; }
+
+/* ============ LLM empty components ============ */
+.llm-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.llm-card {
+  background: transparent; border: 1px dashed var(--border-strong); border-radius: 10px;
+  padding: 14px; display: flex; flex-direction: column; gap: 7px; min-height: 148px;
+  color: var(--text-secondary);
+}
+.llm-card .llm-icon { width: 22px; height: 22px; color: var(--text-tertiary); }
+.llm-card .llm-title { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.llm-card .llm-key { font-size: 10.5px; color: var(--text-tertiary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.llm-card .llm-status {
+  display: inline-flex; align-items: center; gap: 5px; align-self: flex-start;
+  font-size: 11.5px; font-weight: 650; color: var(--text-secondary);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 2px 7px;
+  margin-top: auto;
+}
+.llm-card .llm-reason { font-size: 11.5px; color: var(--text-tertiary); line-height: 1.45; }
+
+/* ============ Tooltip ============ */
+.tooltip {
+  position: fixed; z-index: 100; pointer-events: none; max-width: 280px;
+  background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border-strong); border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.16), 0 1px 3px rgba(0,0,0,0.1);
+  padding: 8px 10px; font-size: 12px; line-height: 1.45;
+}
+.tooltip[hidden] { display: none; }
+.tip-title { font-size: 11.5px; color: var(--text-secondary); margin-bottom: 4px; overflow-wrap: anywhere; }
+.tip-row { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; }
+.tip-row + .tip-row { margin-top: 2px; }
+.tip-key { width: 10px; height: 2px; border-radius: 1px; display: inline-block; flex: none; align-self: center; }
+.tip-value { font-size: 13px; font-weight: 650; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.tip-label { font-size: 11.5px; color: var(--text-secondary); }
+
+/* ============ Footer ============ */
+.page-footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--text-tertiary); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+/* ============ Responsive ============ */
+@media (max-width: 1120px) {
+  .top5-videos { grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); }
+  .aud-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .llm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .llm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .filter-bar { position: static; }
+}
+@media (max-width: 480px) {
+  .llm-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 860px) {
+  .app { padding: 0 16px 44px; }
+  .filter-bar { margin: 0 -16px; padding: 10px 16px; }
+  .dist-grid { grid-template-columns: 1fr; }
+  .aud-grid { grid-template-columns: 1fr; }
+  .filter-meta { margin-left: 0; }
+  .top-channel-row { grid-template-columns: 26px 42px minmax(0, 1fr); }
+  .top-channel-row .tc-stats { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 6px; border-top: 1px solid var(--grid); }
+}
+@media (max-width: 600px) {
+  h1 { font-size: 21px; }
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-value { font-size: 19px; }
+  .bar-row { grid-template-columns: 1fr; gap: 2px; padding: 6px 6px; }
+  .bar-plot { height: 20px; }
+  .card-head { padding: 14px 14px 10px; }
+  .card-body { padding: 4px 14px 14px; }
+  .top5-videos, .top-channel-list { padding: 4px 14px 14px; }
+  .table-wrap { padding: 0 10px 4px; }
+  .table-footer { padding: 10px 14px 14px; }
+  .search-input { width: 100%; }
+  .search-wrap { width: 100%; }
+  .filter-row { gap: 8px 14px; }
+  .tc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; animation: none !important; }
+}
+</style>
+</head><body>
+<div class="app">
+  <header class="page-header">
+    <div class="header-top">
+      <div>
+        <p class="eyebrow">AI 社媒分析助手 · REPORT_BOOSTER_GENERAL_ANALYSIS</p>
+        <h1 id="pageTitle">AI 社媒分析助手 · 社媒分析看板</h1>
+        <p class="subtitle" id="subtitle">分析周期 2026-09-21 ~ 2026-12-21 · 平台 YouTube / TikTok · 数据来自 YouTube Data API v3、集团内容接口、YCP 名单</p>
+        <p class="meta-line" id="metaLine"></p>
+      </div>
+      <button type="button" class="btn ghost" id="themeToggle" aria-label="切换深色/浅色主题">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <span id="themeLabel">深色模式</span>
+      </button>
+    </div>
+    <div class="gaps-panel" id="dataGaps"></div>
+  </header>
+
+  <div class="filter-bar" id="filterBar" role="region" aria-label="筛选条件">
+    <div class="filter-row">
+      <div class="filter-group">
+        <span class="filter-label" id="lblObj">分析对象</span>
+        <div class="chips" id="objectChips" role="group" aria-labelledby="lblObj"></div>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label" id="lblPlat">平台</span>
+        <div class="chips" id="platformChips" role="group" aria-labelledby="lblPlat"></div>
+      </div>
+      <div class="filter-meta">
+        <span class="chip-static" id="windowChip" title="时间范围为固定统计窗口，不可调整">分析周期 2026-09-21 ~ 2026-12-21（固定）</span>
+        <span class="data-version" id="dataVersion"><span class="pulse-dot" aria-hidden="true"></span><span id="dataVersionText"></span></span>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <section id="section-cooperation" aria-label="合作达人 & 历史订单"></section>
+    <section id="section-overview" aria-label="数据概览"></section>
+    <section id="section-trend" aria-label="趋势分析"></section>
+    <section id="section-distribution" aria-label="分布分析"></section>
+    <section id="section-top" aria-label="Top 5 排行"></section>
+    <section id="section-hashtag" aria-label="热门话题标签"></section>
+    <section id="section-audience" aria-label="受众画像"></section>
+    <section id="section-llm" aria-label="LLM 分析组件"></section>
+    <section id="section-tables" aria-label="明细表"></section>
+  </main>
+
+  <footer class="page-footer">
+    <span>AI 社媒分析助手 · REPORT_BOOSTER_GENERAL_ANALYSIS · 单页离线看板（数据来自 data.js，无外部依赖）</span>
+    <span id="footerMeta"></span>
+  </footer>
+</div>
+<div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+<script src="./data.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var D = window.DASHBOARD;
+  if (!D || !D.views) {
+    document.body.innerHTML = '<div style="padding:40px;font-family:system-ui,sans-serif;color:#191919">未找到看板数据：请确认 <code>data.js</code> 与 <code>index.html</code> 位于同一目录，且通过 <code>&lt;script src="./data.js"&gt;</code> 加载。</div>';
+    return;
+  }
+
+  var META = D.meta || {};
+  var OBJECTS = Array.isArray(META.objects) ? META.objects : [];
+  var PLATFORMS = Array.isArray(META.platforms) ? META.platforms : [];
+  var WINDOW = META.window || { start: '', end: '' };
+
+  /* ======================= Formatting & escaping helpers ======================= */
+  var ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (ch) { return ESC_MAP[ch]; });
+  }
+  function safeHref(u) {
+    if (u == null || String(u).trim() === '') return '#';
+    try {
+      var url = new URL(String(u), window.location.href);
+      if (url.protocol === 'http:' || url.protocol === 'https:') return esc(url.href);
+    } catch (e) {}
+    return '#';
+  }
+  function isNum(v) { return typeof v === 'number' && isFinite(v); }
+  function trimNum(n, digits) {
+    var s = n.toFixed(digits);
+    if (s.indexOf('.') !== -1) s = s.replace(/\.?0+$/, '');
+    return s;
+  }
+  /* Chinese compact numbers: 万 / 亿 style (e.g. 4831.9万, 1.16亿) */
+  function fmtCompact(v, fallback) {
+    if (fallback === undefined) fallback = '无数据源';
+    if (!isNum(v)) return fallback;
+    var neg = v < 0;
+    var a = Math.abs(v);
+    var s;
+    if (a >= 1e8) s = trimNum(a / 1e8, 2) + '亿';
+    else if (a >= 1e4) s = trimNum(a / 1e4, 1) + '万';
+    else if (a >= 1000) s = Math.round(a).toLocaleString('en-US');
+    else if (Number.isInteger(a)) s = String(a);
+    else s = trimNum(a, 2);
+    return (neg ? '-' : '') + s;
+  }
+  function fmtInt(v, fallback) {
+    if (fallback === undefined) fallback = '—';
+    if (!isNum(v)) return fallback;
+    return Math.round(v).toLocaleString('en-US');
+  }
+  function fmtPct(v, fallback) {
+    if (fallback === undefined) fallback = '—';
+    if (!isNum(v)) return fallback;
+    return (v * 100).toFixed(2) + '%';
+  }
+  function exactAttr(v) {
+    return isNum(v) ? ' title="精确值 ' + fmtInt(v) + '"' : '';
+  }
+  function fmtDuration(sec) {
+    if (!isNum(sec)) return '—';
+    var s = Math.round(sec);
+    var h = Math.floor(s / 3600);
+    var m = Math.floor((s % 3600) / 60);
+    var r = s % 60;
+    var mm = String(m).padStart(2, '0');
+    var ss = String(r).padStart(2, '0');
+    return h > 0 ? h + ':' + mm + ':' + ss : m + ':' + ss;
+  }
+  function fmtType(t) {
+    if (t === 'SHORT') return '短视频';
+    if (t === 'VIDEO') return '长视频';
+    return t ? String(t) : '—';
+  }
+  function hashCode(s) {
+    var h = 0;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+    return Math.abs(h);
+  }
+
+  var langDisplay = null, regionDisplay = null, langDisplayEn = null, regionDisplayEn = null;
+  try { langDisplay = new Intl.DisplayNames(['zh-Hans'], { type: 'language' }); } catch (e) {}
+  try { regionDisplay = new Intl.DisplayNames(['zh-Hans'], { type: 'region' }); } catch (e) {}
+  try { langDisplayEn = new Intl.DisplayNames(['en'], { type: 'language' }); } catch (e) {}
+  try { regionDisplayEn = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) {}
+  function langZhName(code) {
+    if (!code || code === '未知') return '';
+    try {
+      var n = langDisplay && langDisplay.of(code);
+      return n && n !== code ? n : '';
+    } catch (e) { return ''; }
+  }
+  function regionZhName(code) {
+    if (!code || code === '未知') return '';
+    try {
+      var n = regionDisplay && regionDisplay.of(code);
+      return n && n !== code ? n : '';
+    } catch (e) { return ''; }
+  }
+  function regionEnName(code) {
+    if (!code || code === '未知') return '';
+    try {
+      var n = regionDisplayEn && regionDisplayEn.of(code);
+      return n && n !== code ? n : '';
+    } catch (e) { return ''; }
+  }
+  function langEnName(code) {
+    if (!code || code === '未知') return '';
+    try {
+      var n = langDisplayEn && langDisplayEn.of(code);
+      return n && n !== code ? n : '';
+    } catch (e) { return ''; }
+  }
+  function objectById(id) {
+    for (var i = 0; i < OBJECTS.length; i++) if (OBJECTS[i].id === id) return OBJECTS[i];
+    return null;
+  }
+  function objectShort(id) {
+    if (id === 'all') return '全部对象';
+    var o = objectById(id);
+    return o ? (o.short || o.name || id) : id;
+  }
+  function platformName(id) {
+    if (id === 'all') return '全部平台';
+    for (var i = 0; i < PLATFORMS.length; i++) if (PLATFORMS[i].id === id) return PLATFORMS[i].name || id;
+    return id === 'youtube' ? 'YouTube' : id === 'tiktok' ? 'TikTok' : String(id || '—');
+  }
+  function gapReason(key) {
+    var list = Array.isArray(D.no_datasource) ? D.no_datasource : [];
+    for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i];
+    return null;
+  }
+  function emptyState(title, reason, iconSvg) {
+    return '<div class="empty-state">' +
+      (iconSvg || '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>') +
+      '<div class="es-title">' + esc(title) + '</div>' +
+      (reason ? '<div class="es-reason">' + esc(reason) + '</div>' : '') +
+      '</div>';
+  }
+
+  /* ======================= State ======================= */
+  var state = {
+    oid: 'all',
+    plat: 'all',
+    view: null,
+    trendMetric: 'videos',
+    trendShowTable: false,
+    distView: {},
+    topVideoTab: 'views',
+    topChannelTab: 'views',
+    hashtagSort: { key: 'videos', dir: 'desc' },
+    videoTable: { query: '', sortKey: 'views', sortDir: 'desc', page: 1 },
+    channelTable: { query: '', sortKey: 'views', sortDir: 'desc', page: 1 },
+    theme: 'light'
+  };
+
+  /* ======================= Tooltip ======================= */
+  var tipEl = document.getElementById('tooltip');
+  function fillTip(title, rows) {
+    tipEl.textContent = '';
+    if (title) {
+      var t = document.createElement('div');
+      t.className = 'tip-title';
+      t.textContent = title;
+      tipEl.appendChild(t);
+    }
+    (rows || []).forEach(function (r) {
+      var row = document.createElement('div');
+      row.className = 'tip-row';
+      if (r.color) {
+        var key = document.createElement('span');
+        key.className = 'tip-key';
+        key.style.background = r.color;
+        row.appendChild(key);
+      }
+      var val = document.createElement('span');
+      val.className = 'tip-value';
+      val.textContent = r.value == null ? '—' : String(r.value);
+      row.appendChild(val);
+      if (r.label) {
+        var lab = document.createElement('span');
+        lab.className = 'tip-label';
+        lab.textContent = String(r.label);
+        row.appendChild(lab);
+      }
+      tipEl.appendChild(row);
+    });
+  }
+  function showTipAt(x, y, title, rows) {
+    fillTip(title, rows);
+    tipEl.hidden = false;
+    var rect = tipEl.getBoundingClientRect();
+    var left = x + 14;
+    var top = y + 16;
+    if (left + rect.width > window.innerWidth - 8) left = Math.max(8, x - rect.width - 14);
+    if (top + rect.height > window.innerHeight - 8) top = Math.max(8, y - rect.height - 12);
+    if (left < 8) left = 8;
+    if (top < 8) top = 8;
+    tipEl.style.left = left + 'px';
+    tipEl.style.top = top + 'px';
+  }
+  function showTipForEl(el, title, rows) {
+    var r = el.getBoundingClientRect();
+    showTipAt(r.left + Math.min(r.width / 2, 160), r.top + r.height / 2, title, rows);
+  }
+  function hideTip() { tipEl.hidden = true; }
+  function bindTip(el, getTitle, getRows) {
+    el.addEventListener('pointermove', function (e) {
+      showTipAt(e.clientX, e.clientY, getTitle(), getRows());
+    });
+    el.addEventListener('pointerleave', hideTip);
+    el.addEventListener('focus', function () { showTipForEl(el, getTitle(), getRows()); });
+    el.addEventListener('blur', hideTip);
+  }
+  window.addEventListener('scroll', hideTip, { passive: true });
+  window.addEventListener('resize', hideTip);
+
+  /* ======================= Theme ======================= */
+  function applyTheme(theme) {
+    state.theme = theme;
+    document.documentElement.setAttribute('data-theme', theme);
+    var label = document.getElementById('themeLabel');
+    if (label) label.textContent = theme === 'dark' ? '浅色模式' : '深色模式';
+    var moon = document.querySelector('.icon-moon');
+    var sun = document.querySelector('.icon-sun');
+    if (moon) moon.style.display = theme === 'dark' ? 'none' : '';
+    if (sun) sun.style.display = theme === 'dark' ? '' : 'none';
+    var btn = document.getElementById('themeToggle');
+    if (btn) btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+  }
+  function initTheme() {
+    var saved = 'light';
+    try { saved = localStorage.getItem('sd-theme') === 'dark' ? 'dark' : 'light'; } catch (e) {}
+    applyTheme(saved);
+    var btn = document.getElementById('themeToggle');
+    if (btn) btn.addEventListener('click', function () {
+      var next = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      try { localStorage.setItem('sd-theme', next); } catch (e) {}
+      hideTip();
+    });
+  }
+
+  /* ======================= Static header / gaps ======================= */
+  function renderStaticHeader() {
+    var wStart = WINDOW.start || '2026-09-21';
+    var wEnd = WINDOW.end || '2026-12-21';
+    document.getElementById('subtitle').textContent =
+      '分析周期 ' + wStart + ' ~ ' + wEnd +
+      ' · 平台 YouTube / TikTok · 数据来自 YouTube Data API v3、集团内容接口、YCP 名单';
+    document.getElementById('metaLine').textContent =
+      (META.title ? META.title + ' · ' : '') + '数据生成于 ' + (META.generated_at || '—');
+    document.getElementById('windowChip').textContent = '周期 ' + wStart + ' ~ ' + wEnd + '（固定）';
+    document.getElementById('footerMeta').textContent =
+      '视图切片：' + state.oid + '|' + state.plat + ' · 统计窗口 ' + wStart + ' ~ ' + wEnd + ' · 生成日期 ' + (META.generated_at || '—');
+    document.title = 'AI 社媒分析助手 · 社媒分析看板';
+  }
+  function renderDataGaps() {
+    var gaps = Array.isArray(D.no_datasource) ? D.no_datasource : [];
+    var items = gaps.map(function (g) {
+      return '<div class="gap-item">' +
+        '<span class="gap-label">' + esc(g.label || g.key) + '</span>' +
+        '<code>' + esc(g.key || '') + '</code>' +
+        '<div class="gap-reason">' + esc(g.reason || '') + '</div>' +
+        '</div>';
+    }).join('');
+    document.getElementById('dataGaps').innerHTML =
+      '<div class="gaps-head"><span class="gaps-title">数据缺口说明</span>' +
+      '<span class="gaps-hint">以下指标 / 组件当前无可用数据源，看板按「无数据源」展示，不做估算。</span></div>' +
+      '<div class="gaps-grid">' + items + '</div>' +
+      '<div class="gaps-note">' + esc(META.llm_components_note || '') + '</div>';
+  }
+
+  /* ======================= Filter bar ======================= */
+  var objectOptions = [{ id: 'all', short: '全部' }].concat(OBJECTS.map(function (o) {
+    return { id: o.id, short: o.short || o.name || o.id };
+  }));
+  var platformOptions = PLATFORMS.length ? PLATFORMS : [
+    { id: 'all', name: '全部平台' }, { id: 'youtube', name: 'YouTube' }, { id: 'tiktok', name: 'TikTok' }
+  ];
+
+  function buildFilters() {
+    var objWrap = document.getElementById('objectChips');
+    objWrap.innerHTML = objectOptions.map(function (o) {
+      return '<button type="button" class="chip-btn" data-oid="' + esc(o.id) + '" aria-pressed="' +
+        (state.oid === o.id ? 'true' : 'false') + '">' + esc(o.short) + '</button>';
+    }).join('');
+    var platWrap = document.getElementById('platformChips');
+    platWrap.innerHTML = platformOptions.map(function (p) {
+      return '<button type="button" class="chip-btn" data-pid="' + esc(p.id) + '" aria-pressed="' +
+        (state.plat === p.id ? 'true' : 'false') + '">' + esc(p.name || p.id) + '</button>';
+    }).join('');
+
+    objWrap.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-oid]');
+      if (!btn || btn.getAttribute('data-oid') === state.oid) return;
+      state.oid = btn.getAttribute('data-oid');
+      resetTableState();
+      renderAll();
+    });
+    platWrap.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-pid]');
+      if (!btn || btn.getAttribute('data-pid') === state.plat) return;
+      state.plat = btn.getAttribute('data-pid');
+      resetTableState();
+      renderAll();
+    });
+  }
+  function updateFilterUi(key) {
+    document.querySelectorAll('#objectChips [data-oid]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-oid') === state.oid ? 'true' : 'false');
+    });
+    document.querySelectorAll('#platformChips [data-pid]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-pid') === state.plat ? 'true' : 'false');
+    });
+    var vt = document.getElementById('dataVersionText');
+    if (vt) vt.textContent = '视图：' + objectShort(state.oid) + ' × ' + platformName(state.plat) +
+      '（' + key + '）· 数据 ' + (META.generated_at || '—');
+    var fm = document.getElementById('footerMeta');
+    if (fm) fm.textContent = '视图切片：' + key + ' · 统计窗口 ' + (WINDOW.start || '') + ' ~ ' + (WINDOW.end || '') +
+      ' · 生成日期 ' + (META.generated_at || '—');
+  }
+
+  /* ======================= Cooperation (dwh match + orders) ======================= */
+  function fmtMoney(v, currency) {
+    if (!isNum(v)) return '已脱敏';
+    var sign = ({ '美元': 'US$', 'USD': 'US$', '人民币': '¥', 'RMB': '¥', '欧元': '€', 'EUR': '€', '英镑': '£', 'GBP': '£' })[currency] || (currency ? currency + ' ' : '');
+    return sign + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function fmtRmb(v) { return isNum(v) ? '¥' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '已脱敏'; }
+  function renderCooperation(view) {
+    var sec = document.getElementById('section-cooperation');
+    if (!sec) return;
+    var coop = (view && view.cooperation) || null;
+    var sub = '通过 channel_id / handle 匹配到内部合作记录数据中的合作达人（公开版已脱敏：金额、客户、PM、项目名、PO 号等已隐藏）';
+    if (!coop) {
+      sec.innerHTML = '<div class="section-head"><h2>合作达人 &amp; 历史订单</h2><span class="section-sub">' + esc(sub) + '</span></div>' + emptyState('无数据源', '该视图未生成合作匹配数据');
+      return;
+    }
+    var sm = coop.summary || {};
+    var accs = Array.isArray(coop.accounts) ? coop.accounts : [];
+    var kpis = [
+      { label: '命中合作达人', value: fmtInt(sm.matched_accounts), hint: '我们在 dwh 资源池 / 成交历史中能匹配到的账号数' },
+      { label: '有成交达人', value: fmtInt(sm.with_deal_accounts), hint: '其中存在历史成交订单的达人' },
+      { label: '历史订单数', value: fmtInt(sm.deal_count), hint: '已归因-达人 的成交订单' },
+      { label: '历史成交金额', value: fmtRmb(sm.deal_amount_rmb), hint: '人民币口径 · 订单去重前按行汇总' },
+      { label: '热名单达人', value: fmtInt(sm.hot_list), hint: '已建联（含询价）或成交过的达人' },
+      { label: '冷名单达人', value: fmtInt(sm.cold_list), hint: '仅提报、尚未建联的达人' }
+    ];
+    var kpiHtml = '<div class="kpi-grid">' + kpis.map(function (k) {
+      return '<div class="kpi"><div class="kpi-label">' + esc(k.label) + '</div>' +
+        '<div class="kpi-value">' + esc(k.value) + '</div>' +
+        (k.hint ? '<div class="kpi-hint">' + esc(k.hint) + '</div>' : '') + '</div>';
+    }).join('') + '</div>';
+
+    var listHtml;
+    if (!accs.length) {
+      listHtml = emptyState('当前筛选下没有匹配到合作达人', '未在 dwh 清洗数据中找到与这些账号 channel_id / handle 一致的记录');
+    } else {
+      listHtml = '<div class="coop-list">' + accs.map(function (a) {
+        var deals = Array.isArray(a.deals) ? a.deals : [];
+        var isHot = a.list_status === '热名单';
+        var statusCls = isHot ? 'hot' : 'cold';
+        var statusStyle = isHot ? '' : ' style="display:none"';
+        var meta = [];
+        meta.push('<span class="badge"><span class="badge-dot" aria-hidden="true"></span>' + esc(a.platform === 'youtube' ? 'YouTube' : 'TikTok') + '</span>');
+        meta.push('<span>' + esc(a.country || '国家未知') + '</span>');
+        meta.push('<span>粉丝 ' + esc(fmtCompact(a.subscribers)) + '</span>');
+        meta.push('<span>窗口内播放 ' + esc(fmtCompact(a.window_views)) + '</span>');
+        if (a.dwh_handle && a.dwh_handle !== a.channel_id) meta.push('<span>dwh handle: @' + esc(a.dwh_handle) + '</span>');
+        meta.push('<span>匹配方式: ' + esc(a.match_type === 'youtube_channel_id' ? 'YouTube 频道 ID' : a.match_type === 'youtube_handle' ? 'YouTube handle' : 'TikTok handle') + '</span>');
+        var head = '<div class="coop-acc-head">' +
+          '<div class="coop-acc-main">' +
+            '<div class="avatar-wrap sm"><span class="avatar-fallback" aria-hidden="true">' + esc(String(a.name || '?').trim().charAt(0).toUpperCase()) + '</span>' +
+              (a.avatar ? '<img src="' + safeHref(a.avatar) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : '') + '</div>' +
+            '<div style="min-width:0">' +
+              '<a class="coop-acc-name" href="' + safeHref(a.url) + '" target="_blank" rel="noopener noreferrer">' + esc(a.name || a.channel_id) + '</a>' +
+              '<div class="coop-acc-meta">' + meta.join('') + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="coop-acc-figures">' +
+            '<span class="coop-status ' + statusCls + '">' + esc(a.list_status || '—') + '</span>' +
+            '<div class="coop-fig"><span class="lbl">历史订单</span><span class="val">' + fmtInt(deals.length) + ' 单</span></div>' +
+            '<div class="coop-fig"><span class="lbl">历史成交（RMB）</span><span class="val">' + esc(fmtRmb(a.deal_amount_rmb)) + '</span></div>' +
+            '<div class="coop-fig"><span class="lbl">PM</span><span class="val">' + esc((a.pm_list && a.pm_list.length) ? a.pm_list.join('、') : '—') + '</span></div>' +
+          '</div>' +
+        '</div>';
+        var body;
+        if (deals.length) {
+          var rows = deals.map(function (d) {
+            return '<tr>' +
+              '<td class="num">' + esc(d.year || '—') + '</td>' +
+              '<td>' + esc(d.project_name || '—') + '</td>' +
+              '<td>' + esc(d.client || '—') + '</td>' +
+              '<td>' + esc(d.platform_raw || '—') + '</td>' +
+              '<td class="num">' + esc(fmtMoney(d.amount_original, d.currency)) + '</td>' +
+              '<td class="num">' + esc(fmtRmb(d.amount_rmb)) + '</td>' +
+              '<td>' + esc((d.pm_list && d.pm_list.length) ? d.pm_list.join('、') : '—') + (d.pm_leader_list && d.pm_leader_list.length ? ' / ' + esc(d.pm_leader_list.join('、')) : '') + '</td>' +
+              '<td>' + esc(d.supplier_name || d.agency_name || '—') + '</td>' +
+              '<td>' + esc(d.po_id || '—') + '</td>' +
+            '</tr>';
+          }).join('');
+          body = '<div class="coop-deals"><table class="data-table">' +
+            '<thead><tr><th class="num">年份</th><th>项目</th><th>客户</th><th>平台</th><th class="num">原币金额</th><th class="num">成交金额 (RMB)</th><th>PM / PM Leader</th><th>供应商 / 代理</th><th>PO 号</th></tr></thead>' +
+            '<tbody>' + rows + '</tbody></table></div>';
+        } else {
+          body = '<div class="coop-note">' + (isHot ? '热名单达人' : '冷名单达人') + ' · 暂无历史成交订单记录' +
+            (a.pm_list && a.pm_list.length ? '（dwh 记录 PM：' + esc(a.pm_list.join('、')) + '）' : '') + '</div>';
+        }
+        return '<div class="coop-acc">' + head + body + '</div>';
+      }).join('') + '</div>' +
+        '<div class="coop-legend">说明：成交金额只统计「已归因-达人」的订单；共享订单拆人时按全额计入，多达人共享时直接求和会偏大。热名单 = 已建联（含询价）或成交过；冷名单 = 仅提报未建联。</div>';
+    }
+    sec.innerHTML = '<div class="section-head"><h2>合作达人 &amp; 历史订单</h2><span class="section-sub">' + esc(sub) + '</span></div>' + kpiHtml + listHtml;
+  }
+
+  /* ======================= Overview ======================= */
+  function renderOverview(view) {
+    var ov = (view && view.overview) || {};
+    var mainTiles = [
+      { label: '关联账号数', value: ov.related_accounts, kind: 'num' },
+      { label: '视频数', value: ov.videos, kind: 'num' },
+      { label: '达人粉丝总数', value: ov.total_subscribers, kind: 'num' },
+      { label: '总播放量', value: ov.total_views, kind: 'num' },
+      { label: '总点赞', value: ov.total_likes, kind: 'num' },
+      { label: '总评论', value: ov.total_comments, kind: 'num' },
+      { label: '总互动量', value: ov.total_engagements, kind: 'num' },
+      { label: '互动率', value: ov.eng_rate, kind: 'pct', hint: '互动量 / 播放量' },
+      { label: '粉丝互动率', value: ov.cal_fans_engagements_rate, kind: 'pct', hint: '互动量 / 达人粉丝总数' },
+      { label: '粉丝播放率', value: ov.cal_fans_views_rate, kind: 'pct', hint: '播放量 / 达人粉丝总数' },
+      { label: '播放互动率', value: ov.cal_views_engagements_rate, kind: 'pct', hint: '互动量 / 播放量' }
+    ];
+    var qoqGap = gapReason('qoq');
+    var secondaryTiles = [
+      { label: '总收藏', value: ov.total_favorites, kind: 'num', hint: '无数据源（TikTok / YouTube 均未提供收藏数）' },
+      { label: '总转发', value: ov.total_shares, kind: 'num', hint: isNum(ov.total_shares) ? (state.plat === 'tiktok' ? 'TikTok 分享数' : '仅含 TikTok（YouTube 不提供分享数）') : (state.plat === 'youtube' ? '无数据源（YouTube 不提供分享数）' : '无数据源') },
+      { label: '总 EMV', value: ov.total_emv, kind: 'num', hint: '无数据源（EMV 计算公式未公开）' },
+      { label: '环比 QoQ', value: null, kind: 'num', hint: (qoqGap && qoqGap.reason) || '无上一周期数据' }
+    ];
+    function tile(k, secondary) {
+      var has = isNum(k.value);
+      var text = has ? (k.kind === 'pct' ? fmtPct(k.value) : fmtCompact(k.value)) : '无数据源';
+      var attr = has && k.kind === 'num' ? exactAttr(k.value) : '';
+      return '<div class="kpi' + (secondary ? ' secondary' : '') + (has ? '' : ' muted') + '">' +
+        '<div class="kpi-label">' + esc(k.label) + '</div>' +
+        '<div class="kpi-value' + (has ? '' : ' no-data') + '"' + attr + '>' + esc(text) + '</div>' +
+        (k.hint ? '<div class="kpi-hint">' + esc(k.hint) + '</div>' : '') +
+        '</div>';
+    }
+    var notes = Array.isArray(ov.notes) ? ov.notes : [];
+    var html =
+      '<div class="section-head"><h2>数据概览</h2><span class="section-sub">核心指标 · ' +
+      esc(objectShort(state.oid)) + ' · ' + esc(platformName(state.plat)) +
+      ' · 统计窗口 ' + esc(WINDOW.start) + ' ~ ' + esc(WINDOW.end) + '</span></div>' +
+      '<div class="kpi-grid">' + mainTiles.map(function (k) { return tile(k, false); }).join('') + '</div>' +
+      '<div class="kpi-grid">' + secondaryTiles.map(function (k) { return tile(k, true); }).join('') + '</div>' +
+      '<div class="notes-box"><span class="notes-label">口径说明</span>' +
+      (notes.length ? '<ul class="notes-list">' + notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>'
+        : '<span class="notes-list">暂无口径说明</span>') + '</div>';
+    document.getElementById('section-overview').innerHTML = html;
+  }
+
+  /* ======================= Trend ======================= */
+  var TREND_METRICS = [
+    { key: 'videos', label: '视频数' },
+    { key: 'views', label: '播放量' },
+    { key: 'likes', label: '点赞' },
+    { key: 'comments', label: '评论' },
+    { key: 'engagements', label: '互动量' }
+  ];
+  function niceStep(max, targetTicks) {
+    if (!(max > 0)) return 1;
+    var rough = max / Math.max(1, targetTicks);
+    var mag = Math.pow(10, Math.floor(Math.log10(rough)));
+    var norm = rough / mag;
+    var nice;
+    if (norm <= 1) nice = 1;
+    else if (norm <= 2) nice = 2;
+    else if (norm <= 5) nice = 5;
+    else nice = 10;
+    return nice * mag;
+  }
+  function fmtAxis(v) {
+    if (!isNum(v)) return '';
+    if (v === 0) return '0';
+    var a = Math.abs(v);
+    if (a >= 1e8) return trimNum(a / 1e8, 2) + '亿';
+    if (a >= 1e4) return trimNum(a / 1e4, a >= 1e5 ? 0 : 1) + '万';
+    return String(Math.round(a));
+  }
+  function currentTrendMetric() {
+    for (var i = 0; i < TREND_METRICS.length; i++) if (TREND_METRICS[i].key === state.trendMetric) return TREND_METRICS[i];
+    return TREND_METRICS[0];
+  }
+  function renderTrend(view) {
+    var rows = (view && Array.isArray(view.video_trend)) ? view.video_trend : [];
+    var metric = currentTrendMetric();
+    var sum = 0, peak = null;
+    rows.forEach(function (r) {
+      var val = isNum(r[metric.key]) ? r[metric.key] : 0;
+      sum += val;
+      if (!peak || val > (isNum(peak[metric.key]) ? peak[metric.key] : -1)) peak = r;
+    });
+    var summaryHtml = rows.length
+      ? '<div class="trend-summary">' +
+        '<span>区间合计 <b>' + esc(fmtCompact(sum)) + '</b></span>' +
+        '<span>峰值日期 <b>' + esc(peak.date) + '</b>（<b>' + esc(fmtCompact(peak[metric.key])) + '</b>）</span>' +
+        '<span>日均 <b>' + esc(fmtCompact(sum / rows.length)) + '</b></span>' +
+        '<span>数据点 <b>' + rows.length + '</b> 天</span>' +
+        '</div>'
+      : '';
+    var metricBtns = TREND_METRICS.map(function (m) {
+      return '<button type="button" data-metric="' + m.key + '" aria-pressed="' + (state.trendMetric === m.key ? 'true' : 'false') + '">' + esc(m.label) + '</button>';
+    }).join('');
+    var bodyHtml;
+    if (state.trendShowTable) {
+      var trs = rows.map(function (r) {
+        var sharesVal = state.plat === 'youtube' ? null : r.shares;
+        return '<tr>' +
+          '<td>' + esc(r.date) + '</td>' +
+          '<td class="num"' + exactAttr(r.videos) + '>' + esc(fmtCompact(r.videos, '0')) + '</td>' +
+          '<td class="num"' + exactAttr(r.views) + '>' + esc(fmtCompact(r.views, '0')) + '</td>' +
+          '<td class="num"' + exactAttr(r.likes) + '>' + esc(fmtCompact(r.likes, '0')) + '</td>' +
+          '<td class="num"' + exactAttr(r.comments) + '>' + esc(fmtCompact(r.comments, '0')) + '</td>' +
+          '<td class="num"' + exactAttr(sharesVal) + '>' + esc(fmtCompact(sharesVal, '—')) + '</td>' +
+          '<td class="num"' + exactAttr(r.engagements) + '>' + esc(fmtCompact(r.engagements, '0')) + '</td>' +
+          '</tr>';
+      }).join('');
+      bodyHtml = rows.length
+        ? '<div class="trend-table-wrap"><table class="data-table"><thead><tr>' +
+          '<th scope="col">日期</th><th scope="col" class="num">视频数</th><th scope="col" class="num">播放量</th>' +
+          '<th scope="col" class="num">点赞</th><th scope="col" class="num">评论</th><th scope="col" class="num">分享</th><th scope="col" class="num">互动量</th>' +
+          '</tr></thead><tbody>' + trs + '</tbody></table></div>'
+        : emptyState('暂无趋势数据', '当前筛选切片没有每日趋势记录');
+    } else {
+      bodyHtml = '<div id="trendChartWrap" class="trend-chart-wrap"></div>' + summaryHtml;
+    }
+    var html =
+      '<div class="section-head"><h2>趋势分析</h2><span class="section-sub">按发布日期聚合的每日趋势（db_video_trend_analysis）</span></div>' +
+      '<div class="card">' +
+      '<div class="card-head">' +
+      '<div><div class="card-title">每日趋势</div><div class="card-sub">' +
+      esc(WINDOW.start) + ' ~ ' + esc(WINDOW.end) + ' · 当前指标：' + esc(metric.label) + ' · 单序列</div></div>' +
+      '<div class="card-actions">' +
+      '<div class="seg-control" role="group" aria-label="趋势指标切换">' + metricBtns + '</div>' +
+      '<button type="button" class="btn small" id="trendTableToggle" aria-pressed="' + (state.trendShowTable ? 'true' : 'false') + '">' +
+      (state.trendShowTable ? '图表' : '表格') + '</button>' +
+      '</div></div>' +
+      '<div class="card-body">' + bodyHtml + '</div>' +
+      '</div>';
+    var sec = document.getElementById('section-trend');
+    sec.innerHTML = html;
+    sec.querySelectorAll('[data-metric]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-metric');
+        if (k === state.trendMetric) return;
+        state.trendMetric = k;
+        hideTip();
+        renderTrend(state.view);
+      });
+    });
+    var toggle = document.getElementById('trendTableToggle');
+    if (toggle) toggle.addEventListener('click', function () {
+      state.trendShowTable = !state.trendShowTable;
+      hideTip();
+      renderTrend(state.view);
+    });
+    if (!state.trendShowTable) drawTrend();
+  }
+  function drawTrend() {
+    var wrap = document.getElementById('trendChartWrap');
+    if (!wrap || !state.view) return;
+    var rows = Array.isArray(state.view.video_trend) ? state.view.video_trend : [];
+    if (!rows.length) {
+      wrap.innerHTML = emptyState('暂无趋势数据', '当前筛选切片没有每日趋势记录');
+      return;
+    }
+    var width = Math.max(320, Math.floor(wrap.clientWidth || 800));
+    var height = 320;
+    var m = { top: 28, right: 24, bottom: 34, left: 56 };
+    var plotW = Math.max(60, width - m.left - m.right);
+    var plotH = Math.max(60, height - m.top - m.bottom);
+    var metric = currentTrendMetric();
+    var vals = rows.map(function (r) { return isNum(r[metric.key]) ? r[metric.key] : 0; });
+    var maxVal = 0;
+    for (var i = 0; i < vals.length; i++) if (vals[i] > maxVal) maxVal = vals[i];
+    var step = niceStep(maxVal, 4);
+    var top = Math.max(step, Math.ceil(maxVal / step) * step);
+    var ticks = [];
+    for (var t = 0; t <= top + step * 1e-9; t += step) ticks.push(t);
+    var n = rows.length;
+    var xOf = function (idx) { return n === 1 ? m.left + plotW / 2 : m.left + (idx / (n - 1)) * plotW; };
+    var yOf = function (v) { return m.top + plotH - (v / top) * plotH; };
+    var baseY = m.top + plotH;
+
+    var gridHtml = '';
+    ticks.forEach(function (tv) {
+      var y = yOf(tv).toFixed(1);
+      gridHtml += '<line class="trend-grid" x1="' + m.left + '" x2="' + (m.left + plotW) + '" y1="' + y + '" y2="' + y + '"/>';
+      gridHtml += '<text class="trend-tick" x="' + (m.left - 9) + '" y="' + y + '" text-anchor="end" dominant-baseline="middle">' + esc(fmtAxis(tv)) + '</text>';
+    });
+    gridHtml += '<line class="trend-axis" x1="' + m.left + '" x2="' + (m.left + plotW) + '" y1="' + baseY + '" y2="' + baseY + '"/>';
+
+    var xLabelIdx = [];
+    var want = Math.max(2, Math.min(n, Math.floor(plotW / 74)));
+    if (n === 1) xLabelIdx.push(0);
+    else {
+      for (var k = 0; k < want; k++) xLabelIdx.push(Math.round(k * (n - 1) / (want - 1)));
+      xLabelIdx = xLabelIdx.filter(function (v, idx, arr) { return idx === 0 || v !== arr[idx - 1]; });
+      if (xLabelIdx.length > 2) {
+        var lastX = xOf(xLabelIdx[xLabelIdx.length - 1]);
+        var prevX = xOf(xLabelIdx[xLabelIdx.length - 2]);
+        if (lastX - prevX < 46) xLabelIdx.splice(xLabelIdx.length - 2, 1);
+      }
+    }
+    var xLabelsHtml = xLabelIdx.map(function (idx) {
+      var x = xOf(idx);
+      var anchor = 'middle';
+      if (idx === 0 && n > 1) anchor = 'start';
+      if (idx === n - 1 && n > 1) anchor = 'end';
+      return '<text class="trend-tick" x="' + x.toFixed(1) + '" y="' + (baseY + 20) + '" text-anchor="' + anchor + '">' + esc(String(rows[idx].date || '').slice(5)) + '</text>';
+    }).join('');
+
+    var path = '';
+    for (var j = 0; j < n; j++) {
+      path += (j === 0 ? 'M' : 'L') + xOf(j).toFixed(1) + ' ' + yOf(vals[j]).toFixed(1);
+      if (j < n - 1) path += ' ';
+    }
+    var firstX = xOf(0).toFixed(1);
+    var lastXv = xOf(n - 1).toFixed(1);
+    var areaPath = path + ' L ' + lastXv + ' ' + baseY.toFixed(1) + ' L ' + firstX + ' ' + baseY.toFixed(1) + ' Z';
+
+    var peakIdx = 0;
+    for (var p = 1; p < n; p++) if (vals[p] > vals[peakIdx]) peakIdx = p;
+    var peakHtml = '';
+    if (maxVal > 0) {
+      var px = xOf(peakIdx), py = yOf(vals[peakIdx]);
+      var pAnchor = 'middle';
+      var lx = px;
+      if (px > width - 130) { pAnchor = 'end'; lx = px - 6; }
+      else if (px < m.left + 130) { pAnchor = 'start'; lx = px + 6; }
+      var ly = py - 10 < 12 ? py + 16 : py - 10;
+      peakHtml = '<text class="trend-peak-label" x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + pAnchor + '">峰值 ' + esc(fmtCompact(maxVal)) + '</text>';
+    }
+
+    var svgHtml =
+      '<svg class="trend-svg" viewBox="0 0 ' + width + ' ' + height + '" width="' + width + '" height="' + height + '" ' +
+      'role="img" tabindex="0" aria-label="' + esc(metric.label + ' 每日趋势折线图，' + (WINDOW.start || '') + ' 至 ' + (WINDOW.end || '') + '，共 ' + n + ' 天') + '">' +
+      gridHtml +
+      '<path class="trend-area" d="' + areaPath + '"/>' +
+      '<path class="trend-line" d="' + path + '"/>' +
+      '<line class="trend-cross" x1="0" x2="0" y1="' + m.top + '" y2="' + baseY + '" visibility="hidden"/>' +
+      '<circle class="trend-dot" r="4" cx="0" cy="0" visibility="hidden"/>' +
+      '<g class="trend-xlabels">' + xLabelsHtml + '</g>' +
+      peakHtml +
+      '</svg>';
+    wrap.innerHTML = svgHtml;
+
+    var svg = wrap.querySelector('svg');
+    var cross = wrap.querySelector('.trend-cross');
+    var dot = wrap.querySelector('.trend-dot');
+    var activeIdx = n - 1;
+    function showAt(idx, clientX, clientY) {
+      activeIdx = Math.max(0, Math.min(n - 1, idx));
+      var x = xOf(activeIdx), y = yOf(vals[activeIdx]);
+      cross.setAttribute('x1', x.toFixed(1));
+      cross.setAttribute('x2', x.toFixed(1));
+      cross.setAttribute('visibility', 'visible');
+      dot.setAttribute('cx', x.toFixed(1));
+      dot.setAttribute('cy', y.toFixed(1));
+      dot.setAttribute('visibility', 'visible');
+      showTipAt(clientX, clientY, rows[activeIdx].date, [
+        { value: fmtCompact(vals[activeIdx]), label: metric.label }
+      ]);
+    }
+    function hideCross() {
+      cross.setAttribute('visibility', 'hidden');
+      dot.setAttribute('visibility', 'hidden');
+      hideTip();
+    }
+    function fromEvent(e) {
+      var rect = svg.getBoundingClientRect();
+      var scaleX = rect.width / width;
+      var localX = (e.clientX - rect.left) / (scaleX || 1);
+      var idx = n === 1 ? 0 : Math.round(((localX - m.left) / plotW) * (n - 1));
+      showAt(idx, e.clientX, e.clientY);
+    }
+    svg.addEventListener('pointermove', fromEvent);
+    svg.addEventListener('pointerleave', hideCross);
+    svg.addEventListener('focus', function () {
+      var rect = svg.getBoundingClientRect();
+      var scaleX = rect.width / width;
+      var scaleY = rect.height / height;
+      showAt(activeIdx, rect.left + xOf(activeIdx) * scaleX, rect.top + yOf(vals[activeIdx]) * scaleY);
+    });
+    svg.addEventListener('blur', hideCross);
+    svg.addEventListener('keydown', function (e) {
+      var next = activeIdx;
+      if (e.key === 'ArrowLeft') next = activeIdx - 1;
+      else if (e.key === 'ArrowRight') next = activeIdx + 1;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = n - 1;
+      else return;
+      e.preventDefault();
+      activeIdx = Math.max(0, Math.min(n - 1, next));
+      var rect = svg.getBoundingClientRect();
+      var scaleX = rect.width / width;
+      var scaleY = rect.height / height;
+      showAt(activeIdx, rect.left + xOf(activeIdx) * scaleX, rect.top + yOf(vals[activeIdx]) * scaleY);
+    });
+  }/* ======================= Distribution building blocks ======================= */
+  var SERIES_VARS = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)'];
+
+  function buildSimpleTable(headers, rows) {
+    var wrap = document.createElement('div');
+    wrap.className = 'table-wrap flush';
+    var table = document.createElement('table');
+    table.className = 'data-table compact';
+    var thead = document.createElement('thead');
+    var trh = document.createElement('tr');
+    headers.forEach(function (h) {
+      var th = document.createElement('th');
+      th.scope = 'col';
+      if (h.align === 'num') th.className = 'num';
+      th.textContent = h.label;
+      trh.appendChild(th);
+    });
+    thead.appendChild(trh);
+    table.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    if (!rows.length) {
+      var etr = document.createElement('tr');
+      var etd = document.createElement('td');
+      etd.colSpan = headers.length;
+      etd.className = 'table-empty';
+      etd.textContent = '暂无数据';
+      etr.appendChild(etd);
+      tbody.appendChild(etr);
+    } else {
+      rows.forEach(function (cells) {
+        var tr = document.createElement('tr');
+        cells.forEach(function (cell, idx) {
+          var td = document.createElement('td');
+          if (headers[idx] && headers[idx].align === 'num') td.className = 'num';
+          td.textContent = cell == null ? '—' : String(cell);
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    return wrap;
+  }
+
+  function createBarList(items, opts) {
+    opts = opts || {};
+    var list = document.createElement('div');
+    list.className = 'bar-list';
+    list.setAttribute('role', 'list');
+    if (!items.length) return list;
+    var max = 0;
+    items.forEach(function (it) { if (isNum(it.value) && it.value > max) max = it.value; });
+    if (max <= 0) max = 1;
+    items.forEach(function (it) {
+      var val = isNum(it.value) ? it.value : 0;
+      var ratio = Math.max(0, Math.min(1, val / max));
+      var share = isNum(it.share) ? it.share : (isNum(opts.total) && opts.total > 0 ? val / opts.total : null);
+      var valTxt = opts.fmt ? opts.fmt(val) : fmtCompact(val, '0');
+      var pctTxt = share != null ? fmtPct(share) : '';
+      var mainLabel = it.label || it.name || '';
+      var subParts = [];
+      if (it.sub) subParts.push(it.sub);
+      if (pctTxt) subParts.push(pctTxt);
+
+      var row = document.createElement('div');
+      row.className = 'bar-row';
+      row.setAttribute('role', 'listitem');
+      row.tabIndex = 0;
+      row.setAttribute('aria-label', (it.tipTitle || mainLabel) + '：' + valTxt + (pctTxt ? '，占比 ' + pctTxt : ''));
+
+      var label = document.createElement('div');
+      label.className = 'bar-label';
+      var main = document.createElement('span');
+      main.textContent = mainLabel;
+      label.appendChild(main);
+      if (subParts.length) {
+        var sub = document.createElement('span');
+        sub.className = 'bar-sub';
+        sub.textContent = ' ' + subParts.join(' · ');
+        label.appendChild(sub);
+      }
+      var plot = document.createElement('div');
+      plot.className = 'bar-plot';
+      var fill = document.createElement('div');
+      fill.className = 'bar-fill';
+      var w = ratio * 72;
+      fill.style.width = w.toFixed(2) + '%';
+      if (val <= 0) fill.style.opacity = '0';
+      var vEl = document.createElement('span');
+      vEl.className = 'bar-val';
+      vEl.style.left = 'calc(' + w.toFixed(2) + '% + 8px)';
+      vEl.textContent = valTxt;
+      plot.appendChild(fill);
+      plot.appendChild(vEl);
+      row.appendChild(label);
+      row.appendChild(plot);
+      list.appendChild(row);
+
+      var tips = [{ value: valTxt, label: opts.tipLabel || '数量' }];
+      if (pctTxt) tips.push({ value: pctTxt, label: '占比' });
+      if (Array.isArray(it.tips)) tips = tips.concat(it.tips);
+      var tipTitle = it.tipTitle || (mainLabel + (it.sub ? ' · ' + it.sub : ''));
+      bindTip(row, function () { return tipTitle; }, function () { return tips; });
+    });
+    return list;
+  }
+
+  function makeCardHeader(title, subtitle, button) {
+    var head = document.createElement('div');
+    head.className = 'card-head';
+    var left = document.createElement('div');
+    var t = document.createElement('div');
+    t.className = 'card-title';
+    t.textContent = title;
+    left.appendChild(t);
+    if (subtitle) {
+      var s = document.createElement('div');
+      s.className = 'card-sub';
+      s.textContent = subtitle;
+      left.appendChild(s);
+    }
+    head.appendChild(left);
+    if (button) {
+      var actions = document.createElement('div');
+      actions.className = 'card-actions';
+      actions.appendChild(button);
+      head.appendChild(actions);
+    }
+    return head;
+  }
+
+  function makeTableToggle(showTable, onClick) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn small';
+    btn.setAttribute('aria-pressed', showTable ? 'true' : 'false');
+    btn.textContent = showTable ? '图表' : '表格';
+    btn.title = showTable ? '切换回图表视图' : '切换为表格视图';
+    btn.addEventListener('click', function () { hideTip(); onClick(); });
+    return btn;
+  }
+
+  function layoutSegmentedCard(card) {
+    if (!card) return;
+    var segs = card.querySelectorAll('.seg');
+    segs.forEach(function (seg) {
+      var lab = seg.querySelector('.seg-label');
+      var idx = seg.getAttribute('data-idx');
+      var fits = seg.getBoundingClientRect().width >= 58;
+      if (lab) {
+        if (fits) lab.classList.remove('is-hidden');
+        else lab.classList.add('is-hidden');
+      }
+      var legShare = card.querySelector('.legend-item[data-idx="' + idx + '"] .legend-share');
+      if (legShare) legShare.hidden = fits;
+    });
+    card.querySelectorAll('.legend-item').forEach(function (li) {
+      var shareEl = li.querySelector('.legend-share');
+      if (!shareEl) return;
+      var idx = li.getAttribute('data-idx');
+      var hasSeg = card.querySelector('.seg[data-idx="' + idx + '"]');
+      if (!hasSeg) shareEl.hidden = false;
+    });
+  }
+  function layoutAllSegmented() {
+    document.querySelectorAll('.seg-card').forEach(layoutSegmentedCard);
+  }
+
+  function buildSegmentedCard(cfg) {
+    var items = (cfg.items || []).filter(function (x) { return x && isNum(x.value); });
+    var total = items.reduce(function (s, x) { return s + x.value; }, 0);
+    var showTable = !!state.distView[cfg.id];
+    var card = document.createElement('article');
+    card.className = 'card dist-card seg-card';
+    var btn = makeTableToggle(showTable, function () {
+      state.distView[cfg.id] = !showTable;
+      cfg.rerender();
+    });
+    card.appendChild(makeCardHeader(cfg.title, cfg.subtitle, btn));
+    var body = document.createElement('div');
+    body.className = 'card-body';
+    card.appendChild(body);
+
+    if (!items.length || total <= 0) {
+      body.innerHTML = emptyState('无数据源', '当前筛选切片暂无该分布数据');
+      return card;
+    }
+    if (showTable) {
+      body.appendChild(buildSimpleTable(
+        [{ label: cfg.colName || '类别' }, { label: '数量', align: 'num' }, { label: '占比', align: 'num' }],
+        items.map(function (x) {
+          return [x.label || x.name, fmtInt(x.value), fmtPct(x.value / total)];
+        })
+      ));
+      return card;
+    }
+
+    var segBar = document.createElement('div');
+    segBar.className = 'seg-bar';
+    segBar.setAttribute('role', 'group');
+    segBar.setAttribute('aria-label', cfg.title);
+    var legend = document.createElement('div');
+    legend.className = 'seg-legend';
+    items.forEach(function (it, idx) {
+      var val = it.value;
+      var share = val / total;
+      var color = SERIES_VARS[idx % SERIES_VARS.length];
+      var labelText = it.label || it.name || '';
+      var leg = document.createElement('span');
+      leg.className = 'legend-item';
+      leg.setAttribute('data-idx', String(idx));
+      var sw = document.createElement('span');
+      sw.className = 'swatch';
+      sw.style.background = color;
+      var nm = document.createElement('span');
+      nm.className = 'legend-name';
+      nm.textContent = labelText;
+      var lv = document.createElement('span');
+      lv.className = 'legend-val';
+      lv.textContent = fmtCompact(val, '0');
+      var ls = document.createElement('span');
+      ls.className = 'legend-share';
+      ls.hidden = true;
+      ls.textContent = '· ' + fmtPct(share);
+      leg.appendChild(sw); leg.appendChild(nm); leg.appendChild(lv); leg.appendChild(ls);
+      legend.appendChild(leg);
+
+      if (val > 0) {
+        var seg = document.createElement('div');
+        seg.className = 'seg';
+        seg.setAttribute('data-idx', String(idx));
+        seg.style.background = color;
+        seg.style.flexGrow = String(val);
+        seg.tabIndex = 0;
+        seg.setAttribute('role', 'img');
+        seg.setAttribute('aria-label', labelText + '：' + fmtCompact(val) + '，占比 ' + fmtPct(share));
+        var lab = document.createElement('span');
+        lab.className = 'seg-label';
+        lab.textContent = fmtPct(share);
+        seg.appendChild(lab);
+        bindTip(seg, function () { return labelText; }, function () {
+          return [{ value: fmtCompact(val), label: '数量' }, { value: fmtPct(share), label: '占比' }];
+        });
+        segBar.appendChild(seg);
+      }
+    });
+    body.appendChild(segBar);
+    body.appendChild(legend);
+    if (cfg.note) {
+      var note = document.createElement('div');
+      note.className = 'card-footnote';
+      note.textContent = cfg.note;
+      body.appendChild(note);
+    }
+    return card;
+  }
+
+  function buildBarCard(cfg) {
+    var items = cfg.items || [];
+    var showTable = !!state.distView[cfg.id];
+    var card = document.createElement('article');
+    card.className = 'card dist-card';
+    var btn = makeTableToggle(showTable, function () {
+      state.distView[cfg.id] = !showTable;
+      cfg.rerender();
+    });
+    card.appendChild(makeCardHeader(cfg.title, cfg.subtitle, btn));
+    var body = document.createElement('div');
+    body.className = 'card-body';
+    card.appendChild(body);
+
+    if (!items.length || (cfg.total != null && cfg.total <= 0)) {
+      body.innerHTML = emptyState('无数据源', '当前筛选切片暂无该分布数据');
+      return card;
+    }
+    if (showTable) {
+      body.appendChild(buildSimpleTable(cfg.tableHeaders, cfg.tableRows));
+    } else {
+      body.appendChild(createBarList(items, {
+        total: cfg.total,
+        fmt: cfg.fmt,
+        tipLabel: cfg.tipLabel || '数量'
+      }));
+    }
+    if (cfg.footnote) {
+      var note = document.createElement('div');
+      note.className = 'card-footnote';
+      note.textContent = cfg.footnote;
+      body.appendChild(note);
+    }
+    return card;
+  }
+
+  function rawDist(arr) {
+    return (Array.isArray(arr) ? arr : []).filter(function (x) { return x && isNum(x.value); });
+  }
+  function sumValues(list) {
+    return list.reduce(function (s, x) { return s + (isNum(x.value) ? x.value : 0); }, 0);
+  }
+  function foldTopList(list, topN, restLabel) {
+    var sorted = list.slice().sort(function (a, b) { return b.value - a.value; });
+    var total = sumValues(sorted);
+    if (sorted.length <= topN) return { items: sorted, total: total, folded: false, restCount: 0 };
+    var head = sorted.slice(0, topN);
+    var rest = sorted.slice(topN);
+    var restVal = sumValues(rest);
+    var items = head.concat([{ name: '其他', value: restVal, isOther: true }]);
+    return { items: items, total: total, folded: true, restCount: rest.length };
+  }
+
+  /* ======================= Distributions section ======================= */
+  function renderDistributions(view) {
+    var sec = document.getElementById('section-distribution');
+    sec.innerHTML = '<div class="section-head"><h2>分布分析</h2><span class="section-sub">媒介、播放量、时长、地区、粉丝量与语言分布 · 每个图表均可切换为表格视图</span></div>' +
+      '<div class="dist-grid" id="distGrid"></div>';
+    var grid = document.getElementById('distGrid');
+    var rerender = function () { hideTip(); renderDistributions(state.view); };
+
+    /* 视频媒介分布 */
+    var vm = rawDist(view.video_media_distribution);
+    var vmTotal = sumValues(vm);
+    grid.appendChild(buildSegmentedCard({
+      id: 'video_media',
+      title: '视频媒介分布',
+      subtitle: '按视频类型划分（视频数）',
+      colName: '媒介类型',
+      items: vm.map(function (x) { return { name: x.name, label: x.label || x.name, value: x.value }; }),
+      rerender: rerender
+    }));
+
+    /* 达人媒介分布 */
+    var cm = rawDist(view.channel_media_distribution);
+    grid.appendChild(buildSegmentedCard({
+      id: 'channel_media',
+      title: '达人媒介分布',
+      subtitle: '按达人内容形态划分（达人数）',
+      colName: '媒介形态',
+      items: cm.map(function (x) { return { name: x.name, label: x.label || x.name, value: x.value }; }),
+      rerender: rerender
+    }));
+
+    /* 视频播放量分布 */
+    var vv = rawDist(view.video_views_distribution);
+    var vvTotal = sumValues(vv);
+    grid.appendChild(buildBarCard({
+      id: 'video_views',
+      title: '视频播放量分布',
+      subtitle: '按单条视频播放量区间统计（视频数）',
+      items: vv.map(function (x) { return { label: x.name, name: x.name, value: x.value }; }),
+      total: vvTotal,
+      tipLabel: '视频数',
+      tableHeaders: [{ label: '播放量区间' }, { label: '视频数', align: 'num' }, { label: '占比', align: 'num' }],
+      tableRows: vv.map(function (x) { return [x.name, fmtInt(x.value), fmtPct(vvTotal ? x.value / vvTotal : null)]; }),
+      rerender: rerender
+    }));
+
+    /* 视频时长格式 */
+    var vf = rawDist(view.video_format);
+    var vfTotal = sumValues(vf);
+    grid.appendChild(buildBarCard({
+      id: 'video_format',
+      title: '视频时长格式',
+      subtitle: '按视频时长区间统计（视频数）',
+      items: vf.map(function (x) { return { label: x.name, name: x.name, value: x.value }; }),
+      total: vfTotal,
+      tipLabel: '视频数',
+      tableHeaders: [{ label: '时长区间' }, { label: '视频数', align: 'num' }, { label: '占比', align: 'num' }],
+      tableRows: vf.map(function (x) { return [x.name, fmtInt(x.value), fmtPct(vfTotal ? x.value / vfTotal : null)]; }),
+      rerender: rerender
+    }));
+
+    /* 关联达人地区分布 */
+    var cr = rawDist(view.channel_region_distribution);
+    var crFold = foldTopList(cr, 12);
+    grid.appendChild(buildBarCard({
+      id: 'channel_region',
+      title: '关联达人地区分布',
+      subtitle: '按频道所属地区代码统计（达人数，Top 12 + 其他）',
+      items: crFold.items.map(function (x) {
+        if (x.isOther) return { label: '其他', name: '其他', value: x.value, sub: '其余 ' + crFold.restCount + ' 个地区' };
+        var zh = regionZhName(x.name);
+        return { label: x.name, name: x.name, value: x.value, sub: zh || (x.name === '未知' ? '未标注地区' : '') };
+      }),
+      total: crFold.total,
+      tipLabel: '达人数',
+      tableHeaders: [{ label: '地区' }, { label: '达人数', align: 'num' }, { label: '占比', align: 'num' }],
+      tableRows: cr.map(function (x) {
+        var zh = regionZhName(x.name);
+        return [x.name + (zh ? ' · ' + zh : ''), fmtInt(x.value), fmtPct(crFold.total ? x.value / crFold.total : null)];
+      }),
+      footnote: crFold.folded ? '图表展示 Top 12 + 其他；完整地区列表（' + cr.length + ' 项）见表格视图。' : '',
+      rerender: rerender
+    }));
+
+    /* 关联达人粉丝量分布 */
+    var cs = rawDist(view.channel_subscription_distribution);
+    var csTotal = sumValues(cs);
+    grid.appendChild(buildBarCard({
+      id: 'channel_subscription',
+      title: '关联达人粉丝量分布',
+      subtitle: '按达人的粉丝量区间统计（达人数）',
+      items: cs.map(function (x) { return { label: x.name, name: x.name, value: x.value }; }),
+      total: csTotal,
+      tipLabel: '达人数',
+      tableHeaders: [{ label: '粉丝量区间' }, { label: '达人数', align: 'num' }, { label: '占比', align: 'num' }],
+      tableRows: cs.map(function (x) { return [x.name, fmtInt(x.value), fmtPct(csTotal ? x.value / csTotal : null)]; }),
+      rerender: rerender
+    }));
+
+    /* 视频语言分布 */
+    var vl = rawDist(view.video_language);
+    var vlFold = foldTopList(vl, 10);
+    grid.appendChild(buildBarCard({
+      id: 'video_language',
+      title: '视频语言分布',
+      subtitle: '按视频语言代码统计（视频数，Top 10 + 其他）',
+      items: vlFold.items.map(function (x) {
+        if (x.isOther) return { label: '其他', name: '其他', value: x.value, sub: '其余 ' + vlFold.restCount + ' 种语言' };
+        var zh = langZhName(x.name);
+        return { label: zh || x.name, name: x.name, value: x.value, sub: zh ? x.name : '' };
+      }),
+      total: vlFold.total,
+      tipLabel: '视频数',
+      tableHeaders: [{ label: '语言' }, { label: '视频数', align: 'num' }, { label: '占比', align: 'num' }],
+      tableRows: vl.map(function (x) {
+        var zh = langZhName(x.name);
+        return [zh ? zh + ' (' + x.name + ')' : x.name, fmtInt(x.value), fmtPct(vlFold.total ? x.value / vlFold.total : null)];
+      }),
+      footnote: vlFold.folded ? '图表展示 Top 10 + 其他；完整语言列表（' + vl.length + ' 项）见表格视图。' : '',
+      rerender: rerender
+    }));
+
+    /* 视频地区分布 */
+    var vr = rawDist(view.video_region || view.video_region_distribution);
+    var vrFold = foldTopList(vr, 12);
+    grid.appendChild(buildBarCard({
+      id: 'video_region',
+      title: '视频地区分布',
+      subtitle: '按视频地区代码统计（视频数，Top 12 + 其他）',
+      items: vrFold.items.map(function (x) {
+        if (x.isOther) return { label: '其他', name: '其他', value: x.value, sub: '其余 ' + vrFold.restCount + ' 个地区' };
+        var zh = regionZhName(x.name);
+        return { label: x.name, name: x.name, value: x.value, sub: zh || (x.name === '未知' ? '未标注地区' : '') };
+      }),
+      total: vrFold.total,
+      tipLabel: '视频数',
+      tableHeaders: [{ label: '地区' }, { label: '视频数', align: 'num' }, { label: '占比', align: 'num' }],
+      tableRows: vr.map(function (x) {
+        var zh = regionZhName(x.name);
+        return [x.name + (zh ? ' · ' + zh : ''), fmtInt(x.value), fmtPct(vrFold.total ? x.value / vrFold.total : null)];
+      }),
+      footnote: vrFold.folded ? '图表展示 Top 12 + 其他；完整地区列表（' + vr.length + ' 项）见表格视图。' : '',
+      rerender: rerender
+    }));
+
+    layoutAllSegmented();
+  }
+
+  /* ======================= Top 5 ======================= */
+  var TOP_VIDEO_TABS = [
+    { key: 'views', label: '按播放', field: 'top5_videos_by_views' },
+    { key: 'engagements', label: '按互动', field: 'top5_videos_by_engagements' },
+    { key: 'likes', label: '按点赞', field: 'top5_videos_by_likes' }
+  ];
+  var TOP_CHANNEL_TABS = [
+    { key: 'views', label: '按播放', field: 'top5_channels_by_views' },
+    { key: 'subscription', label: '按粉丝', field: 'top5_channels_by_subscription' },
+    { key: 'likes', label: '按点赞', field: 'top5_channels_by_likes' }
+  ];
+
+  function tabsHtml(tabs, activeKey, groupId, label) {
+    return '<div class="tabs" role="tablist" aria-label="' + esc(label) + '">' + tabs.map(function (t) {
+      var active = t.key === activeKey;
+      return '<button type="button" role="tab" id="' + groupId + '-tab-' + t.key + '" data-tab-key="' + t.key +
+        '" aria-selected="' + (active ? 'true' : 'false') + '" aria-controls="' + groupId + '-panel" tabindex="' + (active ? '0' : '-1') + '">' +
+        esc(t.label) + '</button>';
+    }).join('') + '</div>';
+  }
+  function bindTabKeys(container, groupId, tabs, onSelect) {
+    container.querySelectorAll('[role="tab"]').forEach(function (btn) {
+      btn.addEventListener('click', function () { onSelect(btn.getAttribute('data-tab-key')); });
+      btn.addEventListener('keydown', function (e) {
+        var keys = tabs.map(function (t) { return t.key; });
+        var cur = keys.indexOf(btn.getAttribute('data-tab-key'));
+        var next = cur;
+        if (e.key === 'ArrowRight') next = (cur + 1) % keys.length;
+        else if (e.key === 'ArrowLeft') next = (cur - 1 + keys.length) % keys.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = keys.length - 1;
+        else return;
+        e.preventDefault();
+        onSelect(keys[next]);
+      });
+    });
+  }
+  function videoCardHtml(v, i) {
+    var thumb = v.thumbnail
+      ? '<img src="' + safeHref(v.thumbnail) + '" alt="" loading="lazy" onerror="this.remove()">'
+      : '';
+    var title = v.title || '（无标题）';
+    return '<article class="top-video-card">' +
+      '<div class="tv-media">' +
+      '<span class="thumb-wrap"><span class="thumb-fallback" aria-hidden="true">▶</span>' + thumb + '</span>' +
+      '<span class="rank-badge">#' + (i + 1) + '</span>' +
+      '</div>' +
+      '<div class="tv-body">' +
+      '<a class="tv-title" href="' + safeHref(v.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(title) + '">' + esc(title) + '</a>' +
+      '<div class="tv-meta"><span class="badge"><span class="badge-dot" aria-hidden="true"></span>' + esc(platformName(v.platform)) + '</span>' +
+      '<span class="tv-channel" title="' + esc(v.channel_name || '') + '">' + esc(v.channel_name || '—') + '</span>' +
+      '<span aria-hidden="true">·</span><span>' + esc(v.date || '—') + '</span></div>' +
+      '<dl class="tv-stats">' +
+      '<div class="stat-cell"><dt>播放</dt><dd' + exactAttr(v.views) + '>' + esc(fmtCompact(v.views, '—')) + '</dd></div>' +
+      '<div class="stat-cell"><dt>点赞</dt><dd' + exactAttr(v.likes) + '>' + esc(fmtCompact(v.likes, '—')) + '</dd></div>' +
+      '<div class="stat-cell"><dt>评论</dt><dd' + exactAttr(v.comments) + '>' + esc(fmtCompact(v.comments, '—')) + '</dd></div>' +
+      '<div class="stat-cell"><dt>互动</dt><dd' + exactAttr(v.engagements) + '>' + esc(fmtCompact(v.engagements, '—')) + '</dd></div>' +
+      '</dl></div></article>';
+  }
+  function channelRowHtml(c, i) {
+    var name = c.name || '（未知达人）';
+    var initial = '';
+    try { initial = Array.from(String(name))[0] || '?'; } catch (e) { initial = String(name).charAt(0) || '?'; }
+    var avatar = c.avatar
+      ? '<img src="' + safeHref(c.avatar) + '" alt="" loading="lazy" onerror="this.remove()">'
+      : '';
+    var countryTxt = c.country ? (c.country + (regionZhName(c.country) ? ' · ' + regionZhName(c.country) : '')) : '—';
+    return '<article class="top-channel-row">' +
+      '<span class="rank-badge">#' + (i + 1) + '</span>' +
+      '<span class="avatar-wrap"><span class="avatar-fallback" aria-hidden="true">' + esc(initial) + '</span>' + avatar + '</span>' +
+      '<div class="tc-main">' +
+      '<a class="tc-name" href="' + safeHref(c.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(name) + '">' + esc(name) + '</a>' +
+      '<div class="tc-meta"><span class="badge"><span class="badge-dot" aria-hidden="true"></span>' + esc(platformName(c.platform)) + '</span>' +
+      '<span>' + esc(countryTxt) + '</span></div></div>' +
+      '<dl class="tc-stats">' +
+      '<div class="stat-cell"><dt>粉丝</dt><dd' + exactAttr(c.subscribers) + '>' + esc(fmtCompact(c.subscribers, '—')) + '</dd></div>' +
+      '<div class="stat-cell"><dt>视频数</dt><dd' + exactAttr(c.videos) + '>' + esc(fmtCompact(c.videos, '—')) + '</dd></div>' +
+      '<div class="stat-cell"><dt>播放</dt><dd' + exactAttr(c.views) + '>' + esc(fmtCompact(c.views, '—')) + '</dd></div>' +
+      '<div class="stat-cell"><dt>点赞</dt><dd' + exactAttr(c.likes) + '>' + esc(fmtCompact(c.likes, '—')) + '</dd></div>' +
+      '<div class="stat-cell"><dt>互动</dt><dd' + exactAttr(c.engagements) + '>' + esc(fmtCompact(c.engagements, '—')) + '</dd></div>' +
+      '<div class="stat-cell"><dt>互动率</dt><dd>' + esc(fmtPct(c.engagement_rate, '—')) + '</dd></div>' +
+      '</dl></article>';
+  }
+  function renderTop(view) {
+    var sec = document.getElementById('section-top');
+    var vt = TOP_VIDEO_TABS.find(function (t) { return t.key === state.topVideoTab; }) || TOP_VIDEO_TABS[0];
+    var ct = TOP_CHANNEL_TABS.find(function (t) { return t.key === state.topChannelTab; }) || TOP_CHANNEL_TABS[0];
+    var vList = (view && Array.isArray(view[vt.field])) ? view[vt.field] : [];
+    var cList = (view && Array.isArray(view[ct.field])) ? view[ct.field] : [];
+    var vContent = vList.length
+      ? '<div class="top5-videos">' + vList.map(videoCardHtml).join('') + '</div>'
+      : '<div style="padding:4px 18px 18px">' + emptyState('暂无 Top5 视频', '当前筛选切片没有可排行的视频') + '</div>';
+    var cContent = cList.length
+      ? '<div class="top-channel-list">' + cList.map(channelRowHtml).join('') + '</div>'
+      : '<div style="padding:4px 18px 18px">' + emptyState('暂无 Top5 达人', '当前筛选切片没有可排行的达人') + '</div>';
+
+    sec.innerHTML =
+      '<div class="section-head"><h2>Top 5 排行</h2><span class="section-sub">高表现视频与达人 · ' + esc(objectShort(state.oid)) + ' · ' + esc(platformName(state.plat)) + '</span></div>' +
+      '<div class="top-block card">' +
+      '<div class="card-head"><div><div class="card-title">Top5 视频</div><div class="card-sub">当前维度：' + esc(vt.label) + '</div></div>' +
+      tabsHtml(TOP_VIDEO_TABS, state.topVideoTab, 'topVideo', 'Top5 视频排行维度') + '</div>' +
+      '<div role="tabpanel" id="topVideo-panel" aria-labelledby="topVideo-tab-' + esc(state.topVideoTab) + '">' + vContent + '</div>' +
+      '</div>' +
+      '<div class="top-block card">' +
+      '<div class="card-head"><div><div class="card-title">Top5 达人</div><div class="card-sub">当前维度：' + esc(ct.label) + ' · 互动率为 0–1 比例值</div></div>' +
+      tabsHtml(TOP_CHANNEL_TABS, state.topChannelTab, 'topChannel', 'Top5 达人排行维度') + '</div>' +
+      '<div role="tabpanel" id="topChannel-panel" aria-labelledby="topChannel-tab-' + esc(state.topChannelTab) + '">' + cContent + '</div>' +
+      '</div>';
+
+    var vTabWrap = sec.querySelector('[aria-label="Top5 视频排行维度"]');
+    var cTabWrap = sec.querySelector('[aria-label="Top5 达人排行维度"]');
+    bindTabKeys(vTabWrap, 'topVideo', TOP_VIDEO_TABS, function (key) {
+      state.topVideoTab = key;
+      hideTip();
+      renderTop(state.view);
+      var el = document.getElementById('topVideo-tab-' + key);
+      if (el) el.focus({ preventScroll: true });
+    });
+    bindTabKeys(cTabWrap, 'topChannel', TOP_CHANNEL_TABS, function (key) {
+      state.topChannelTab = key;
+      hideTip();
+      renderTop(state.view);
+      var el = document.getElementById('topChannel-tab-' + key);
+      if (el) el.focus({ preventScroll: true });
+    });
+  }
+
+  /* ======================= Hashtags ======================= */
+  var HASHTAG_COLS = [
+    { key: 'name', label: '标签', type: 'str' },
+    { key: 'videos', label: '视频数', type: 'num' },
+    { key: 'percent', label: '占比', type: 'num' },
+    { key: 'channels', label: '频道数', type: 'num' },
+    { key: 'views', label: '播放', type: 'num' },
+    { key: 'engagements', label: '互动', type: 'num' }
+  ];
+  function renderHashtag(view) {
+    var sec = document.getElementById('section-hashtag');
+    var data = Array.isArray(view && view.video_hashtag) ? view.video_hashtag.slice() : [];
+    data.sort(function (a, b) { return (b.videos || 0) - (a.videos || 0); });
+    var top20 = data.slice(0, 20);
+
+    var barsItems = top20.map(function (h) {
+      var name = h.name || '';
+      return {
+        label: '#' + name.replace(/^#/, ''),
+        name: name,
+        value: h.videos,
+        share: isNum(h.percent) ? h.percent : null,
+        tipTitle: '#' + name.replace(/^#/, ''),
+        tips: [
+          { value: fmtCompact(h.channels, '—'), label: '频道数' },
+          { value: fmtCompact(h.views, '—'), label: '播放' },
+          { value: fmtCompact(h.engagements, '—'), label: '互动' }
+        ]
+      };
+    });
+
+    var chartHtml = barsItems.length
+      ? '<div id="hashtagBars"></div>'
+      : emptyState('暂无话题标签', '当前筛选切片没有话题标签数据');
+
+    var sortState = state.hashtagSort;
+    var sorted = sortRows(data, function (item) { return item[sortState.key]; }, sortState.dir);
+    var thHtml = HASHTAG_COLS.map(function (col) {
+      var active = sortState.key === col.key;
+      var ariaSort = active ? (sortState.dir === 'asc' ? 'ascending' : 'descending') : 'none';
+      var ind = active ? (sortState.dir === 'asc' ? '▲' : '▼') : '↕';
+      return '<th scope="col" class="' + (col.type === 'num' ? 'num' : '') + '" aria-sort="' + ariaSort + '">' +
+        '<button type="button" class="table-sort-btn" data-ht-sort="' + col.key + '" data-active="' + (active ? 'true' : 'false') + '">' +
+        esc(col.label) + '<span class="sort-ind" aria-hidden="true">' + ind + '</span></button></th>';
+    }).join('');
+    var rowsHtml = sorted.length ? sorted.map(function (h) {
+      var name = h.name || '';
+      return '<tr>' +
+        '<td><span style="font-weight:550">#' + esc(name.replace(/^#/, '')) + '</span></td>' +
+        '<td class="num"' + exactAttr(h.videos) + '>' + esc(fmtCompact(h.videos, '—')) + '</td>' +
+        '<td class="num">' + esc(fmtPct(h.percent, '—')) + '</td>' +
+        '<td class="num"' + exactAttr(h.channels) + '>' + esc(fmtCompact(h.channels, '—')) + '</td>' +
+        '<td class="num"' + exactAttr(h.views) + '>' + esc(fmtCompact(h.views, '—')) + '</td>' +
+        '<td class="num"' + exactAttr(h.engagements) + '>' + esc(fmtCompact(h.engagements, '—')) + '</td>' +
+        '</tr>';
+    }).join('') : '<tr><td colspan="6" class="table-empty">当前筛选切片暂无话题标签数据</td></tr>';
+
+    sec.innerHTML =
+      '<div class="section-head"><h2>热门话题标签</h2><span class="section-sub">按视频数排序的话题标签（Top 20 柱状图 + 完整可排序表格）</span></div>' +
+      '<div class="card"><div class="card-head"><div><div class="card-title">话题标签分布</div>' +
+      '<div class="card-sub">共 ' + data.length + ' 个标签 · 纵向为视频数 · 占比为含该标签的视频占全部视频比例</div></div></div>' +
+      '<div class="card-body hashtag-layout">' +
+      '<div><div class="sub-heading">Top 20 标签（按视频数）<span class="sub-note">悬停或聚焦查看频道数 / 播放 / 互动</span></div>' + chartHtml + '</div>' +
+      '<div><div class="sub-heading">完整标签表（' + data.length + ' 项，点击表头排序）</div>' +
+      '<div class="hashtag-table-wrap"><div class="table-wrap flush" id="hashtagTableWrap">' +
+      '<table class="data-table compact"><thead><tr>' + thHtml + '</tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+      '</div></div></div>' +
+      '</div></div>';
+
+    var barsWrap = document.getElementById('hashtagBars');
+    if (barsWrap) {
+      barsWrap.appendChild(createBarList(barsItems, { tipLabel: '视频数' }));
+    }
+    var tableWrap = document.getElementById('hashtagTableWrap');
+    if (tableWrap) {
+      tableWrap.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-ht-sort]');
+        if (!btn) return;
+        var key = btn.getAttribute('data-ht-sort');
+        if (state.hashtagSort.key === key) {
+          state.hashtagSort.dir = state.hashtagSort.dir === 'desc' ? 'asc' : 'desc';
+        } else {
+          state.hashtagSort.key = key;
+          state.hashtagSort.dir = key === 'name' ? 'asc' : 'desc';
+        }
+        hideTip();
+        renderHashtag(state.view);
+        var nb = document.querySelector('[data-ht-sort="' + key + '"]');
+        if (nb) nb.focus({ preventScroll: true });
+      });
+    }
+  }/* ======================= Audience profile ======================= */
+  function buildAudienceCard(cfg) {
+    var items = cfg.items || [];
+    var showTable = !!state.distView[cfg.id];
+    var card = document.createElement('article');
+    card.className = 'card dist-card aud-card';
+    var btn = makeTableToggle(showTable, function () {
+      state.distView[cfg.id] = !showTable;
+      cfg.rerender();
+    });
+    card.appendChild(makeCardHeader(cfg.title, cfg.subtitle, btn));
+    var body = document.createElement('div');
+    body.className = 'card-body';
+    card.appendChild(body);
+    if (cfg.coverage) {
+      var cov = document.createElement('div');
+      cov.className = 'coverage-note';
+      cov.innerHTML = cfg.coverage;
+      body.appendChild(cov);
+    }
+    if (!items.length) {
+      body.insertAdjacentHTML('beforeend', emptyState('无数据源', cfg.emptyReason || '当前筛选切片暂无可用受众画像数据'));
+    } else if (showTable) {
+      body.appendChild(buildSimpleTable(cfg.tableHeaders, cfg.tableRows));
+    } else {
+      body.appendChild(createBarList(items, {
+        fmt: cfg.fmt,
+        total: null,
+        tipLabel: cfg.tipLabel || '占比'
+      }));
+    }
+    if (cfg.metaNote) {
+      var meta = document.createElement('div');
+      meta.className = 'aud-meta';
+      meta.textContent = cfg.metaNote;
+      body.appendChild(meta);
+    }
+    return card;
+  }
+
+  function renderAudience(view) {
+    var sec = document.getElementById('section-audience');
+    sec.innerHTML = '<div class="section-head"><h2>受众画像</h2><span class="section-sub">基于 YCP 名单与集团受众接口的真实数据 · 缺失时以「无数据源」展示</span></div>' +
+      '<div class="aud-grid" id="audGrid"></div>';
+    var grid = document.getElementById('audGrid');
+    var rerender = function () { hideTip(); renderAudience(state.view); };
+
+    /* 达人内容分类 */
+    var catObj = view.llm_channel_category || null;
+    var catData = catObj && Array.isArray(catObj.data)
+      ? catObj.data.filter(function (x) { return x && isNum(x.value); }).slice()
+      : [];
+    catData.sort(function (a, b) { return b.value - a.value; });
+    var catCovered = catObj && isNum(catObj.covered_channels) ? catObj.covered_channels : 0;
+    var catTotalCh = catObj && isNum(catObj.total_channels) ? catObj.total_channels : 0;
+    var catCoverage = catObj
+      ? '覆盖 <b>' + catCovered + ' / ' + catTotalCh + '</b> 个频道（YouTube topicCategories）'
+      : '';
+    var catEmptyReason = (catCovered === 0 && state.plat !== 'youtube')
+      ? 'TikTok 频道暂无内容分类数据（topicCategories 仅 YouTube 提供）'
+      : '当前筛选切片暂无频道内容分类数据';
+    grid.appendChild(buildAudienceCard({
+      id: 'aud_category',
+      title: '达人内容分类',
+      subtitle: 'YT 频道内容分类（多标签，按频道数）',
+      coverage: catCoverage,
+      items: catData.map(function (x) {
+        var share = isNum(x.percent) ? x.percent : (catTotalCh > 0 ? x.value / catTotalCh : null);
+        return { label: x.name, name: x.name, value: x.value, share: share };
+      }),
+      fmt: function (v) { return fmtCompact(v, '0'); },
+      tipLabel: '频道数',
+      emptyReason: catEmptyReason,
+      tableHeaders: [{ label: '内容分类' }, { label: '频道数', align: 'num' }, { label: '占比', align: 'num' }],
+      tableRows: catData.map(function (x) {
+        var share = isNum(x.percent) ? x.percent : (catTotalCh > 0 ? x.value / catTotalCh : null);
+        return [x.name, fmtInt(x.value), fmtPct(share)];
+      }),
+      metaNote: catData.length ? '占比 = 带有该分类的频道数 / 全部频道数；一个频道可带多个分类，因此占比合计可超过 100%。' : '',
+      rerender: rerender
+    }));
+
+    /* 受众年龄分布 */
+    var ageObj = view.llm_audience_age_distribution || null;
+    var ageData = ageObj && Array.isArray(ageObj.data)
+      ? ageObj.data.filter(function (x) { return x && isNum(x.value); })
+      : [];
+    var ageCovered = ageObj && isNum(ageObj.covered_channels) ? ageObj.covered_channels : 0;
+    var ageTotalCh = ageObj && isNum(ageObj.total_channels) ? ageObj.total_channels : 0;
+    var ageWeighting = ageObj && ageObj.weighting ? ageObj.weighting : '';
+    var ageCoverage = ageObj
+      ? '覆盖 <b>' + ageCovered + ' / ' + ageTotalCh + '</b> 个频道' + (ageWeighting ? ' · 加权方式：<b>' + esc(ageWeighting) + '</b>' : '')
+      : '';
+    grid.appendChild(buildAudienceCard({
+      id: 'aud_age',
+      title: '受众年龄分布',
+      subtitle: '各年龄段受众占比（0–1 比例展示为 2 位小数百分比）',
+      coverage: ageCoverage,
+      items: ageData.map(function (x) {
+        return { label: x.name, name: x.name, value: x.value };
+      }),
+      fmt: function (v) { return fmtPct(v, '—'); },
+      tipLabel: ageWeighting || '受众占比',
+      emptyReason: '当前筛选切片暂无受众年龄画像数据',
+      tableHeaders: [{ label: '年龄段' }, { label: '占比', align: 'num' }],
+      tableRows: ageData.map(function (x) {
+        return [String(x.name), fmtPct(x.value, '—')];
+      }),
+      metaNote: ageData.length ? '数值为粉丝加权后的受众占比（0–1）；未覆盖频道不计入，各档合计约 100%。' : '',
+      rerender: rerender
+    }));
+
+    /* 受众性别分布 */
+    var genObj = view.llm_audience_gender_distribution || null;
+    var genData = genObj && Array.isArray(genObj.data)
+      ? genObj.data.filter(function (x) { return x && isNum(x.value); })
+      : [];
+    var genCovered = genObj && isNum(genObj.covered_channels) ? genObj.covered_channels : 0;
+    var genTotalCh = genObj && isNum(genObj.total_channels) ? genObj.total_channels : 0;
+    var genWeighting = genObj && genObj.weighting ? genObj.weighting : '';
+    var genCoverage = genObj
+      ? '覆盖 <b>' + genCovered + ' / ' + genTotalCh + '</b> 个频道' + (genWeighting ? ' · 加权方式：<b>' + esc(genWeighting) + '</b>' : '')
+      : '';
+    function genderZh(n) { return n === 'female' ? '女性' : n === 'male' ? '男性' : String(n); }
+    grid.appendChild(buildAudienceCard({
+      id: 'aud_gender',
+      title: '受众性别分布',
+      subtitle: '各性别受众占比（0–1 比例展示为 2 位小数百分比）',
+      coverage: genCoverage,
+      items: genData.map(function (x) {
+        return { label: genderZh(x.name) + ' (' + x.name + ')', name: x.name, value: x.value };
+      }),
+      fmt: function (v) { return fmtPct(v, '—'); },
+      tipLabel: genWeighting || '受众占比',
+      emptyReason: '当前筛选切片暂无受众性别画像数据',
+      tableHeaders: [{ label: '性别' }, { label: '占比', align: 'num' }],
+      tableRows: genData.map(function (x) {
+        return [genderZh(x.name) + ' (' + x.name + ')', fmtPct(x.value, '—')];
+      }),
+      metaNote: genData.length ? '数值为粉丝加权后的受众占比（0–1）；合计不足 100% 的差额为未标注 / 未覆盖部分。' : '',
+      rerender: rerender
+    }));
+  }
+
+  /* ======================= LLM empty components ======================= */
+  var LLM_ITEMS = [
+    { title: '视频主题分布', key: 'llm_video_theme_distribution', icon: '<path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/>' },
+    { title: '视频主题分布趋势', key: 'llm_video_theme_distribution_trend', icon: '<path d="M3 17l5-6 4 3 5-7 4 5"/><path d="M3 21h18"/>' },
+    { title: '视频情感倾向', key: 'llm_video_emotional_tendency', icon: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/>' },
+    { title: '视频评价热词', key: 'llm_video_evaluation_hot_words', icon: '<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="2.5"/>' },
+    { title: '评论情感倾向', key: 'llm_comment_emotional_tendency', icon: '<path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8M8 12h5"/>' },
+    { title: '评论评价热词', key: 'llm_comment_evaluation_hot_words', icon: '<path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 10h8"/>' },
+    { title: '营销事件总结', key: 'llm_marketing_event_summary', icon: '<path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/><path d="M2 20h20"/>' }
+  ];
+  function renderLLM() {
+    var gap = gapReason('llm_theme_emotion');
+    var reason = gap ? gap.reason : '原看板按需触发 run_llm_table；本 demo 未运行 LLM 文本分析';
+    var cards = LLM_ITEMS.map(function (it) {
+      return '<article class="llm-card" aria-label="' + esc(it.title) + '：无数据源">' +
+        '<svg class="llm-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + it.icon + '</svg>' +
+        '<div class="llm-title">' + esc(it.title) + '</div>' +
+        '<div class="llm-key">' + esc(it.key) + '</div>' +
+        '<div class="llm-reason">原因：' + esc(reason) + '</div>' +
+        '<span class="llm-status">无数据源</span>' +
+        '</article>';
+    }).join('');
+    document.getElementById('section-llm').innerHTML =
+      '<div class="section-head"><h2 style="color:var(--text-secondary)">LLM 分析组件（无数据源）</h2>' +
+      '<span class="section-sub">文本分析类组件在原看板中由 run_llm_table 按需调用 LLM 生成；本次 demo 未运行 LLM，保留占位并弱化展示</span></div>' +
+      '<div class="llm-grid">' + cards + '</div>';
+  }
+
+  /* ======================= Detail tables ======================= */
+  function sortRows(rows, getter, dir) {
+    var mul = dir === 'asc' ? 1 : -1;
+    return rows.slice().sort(function (a, b) {
+      var av = getter(a);
+      var bv = getter(b);
+      var an = av == null || av === '';
+      var bn = bv == null || bv === '';
+      if (an && bn) return 0;
+      if (an) return 1;
+      if (bn) return -1;
+      if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * mul;
+      return String(av).localeCompare(String(bv), 'zh-Hans-CN', { numeric: true }) * mul;
+    });
+  }
+  function initialChar(name) {
+    try { return Array.from(String(name || ''))[0] || '?'; } catch (e) { return String(name || '').charAt(0) || '?'; }
+  }
+  function videoCell(v) {
+    var thumb = v.thumbnail
+      ? '<img src="' + safeHref(v.thumbnail) + '" alt="" loading="lazy" onerror="this.remove()">'
+      : '';
+    var title = v.title || '（无标题）';
+    return '<div class="cell-video">' +
+      '<span class="thumb-wrap mini"><span class="thumb-fallback" aria-hidden="true">▶</span>' + thumb + '</span>' +
+      '<a class="cell-title" href="' + safeHref(v.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(title) + '">' + esc(title) + '</a>' +
+      '</div>';
+  }
+  function channelCell(c) {
+    var name = c.name || '（未知达人）';
+    var avatar = c.avatar
+      ? '<img src="' + safeHref(c.avatar) + '" alt="" loading="lazy" onerror="this.remove()">'
+      : '';
+    return '<div class="cell-avatar-name">' +
+      '<span class="avatar-wrap sm"><span class="avatar-fallback" aria-hidden="true">' + esc(initialChar(name)) + '</span>' + avatar + '</span>' +
+      '<a href="' + safeHref(c.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(name) + '">' + esc(name) + '</a>' +
+      '</div>';
+  }
+  var VIDEO_COLS = [
+    { key: 'title', label: '视频', type: 'str', get: function (v) { return v.title || ''; }, cell: videoCell },
+    { key: 'platform', label: '平台', type: 'str', get: function (v) { return v.platform || ''; }, cell: function (v) { return '<span class="badge"><span class="badge-dot" aria-hidden="true"></span>' + esc(platformName(v.platform)) + '</span>'; } },
+    { key: 'channel', label: '频道', type: 'str', get: function (v) { return v.channel_name || ''; }, cell: function (v) { return '<span class="cell-channel" title="' + esc(v.channel_name || '') + '">' + esc(v.channel_name || '—') + '</span>'; } },
+    { key: 'date', label: '发布日期', type: 'str', get: function (v) { return v.date || ''; }, cell: function (v) { return esc(v.date || '—'); } },
+    { key: 'duration', label: '时长', type: 'num', get: function (v) { return isNum(v.duration_sec) ? v.duration_sec : null; }, cell: function (v) { return esc(fmtDuration(v.duration_sec)); } },
+    { key: 'type', label: '类型', type: 'str', get: function (v) { return v.video_type || ''; }, cell: function (v) { return '<span title="' + esc(v.video_type || '') + '">' + esc(fmtType(v.video_type)) + '</span>'; } },
+    { key: 'views', label: '播放', type: 'num', get: function (v) { return v.views; }, cell: function (v) { return '<span' + exactAttr(v.views) + '>' + esc(fmtCompact(v.views, '—')) + '</span>'; } },
+    { key: 'likes', label: '点赞', type: 'num', get: function (v) { return v.likes; }, cell: function (v) { return '<span' + exactAttr(v.likes) + '>' + esc(fmtCompact(v.likes, '—')) + '</span>'; } },
+    { key: 'comments', label: '评论', type: 'num', get: function (v) { return v.comments; }, cell: function (v) { return '<span' + exactAttr(v.comments) + '>' + esc(fmtCompact(v.comments, '—')) + '</span>'; } },
+    { key: 'shares', label: '分享', type: 'num', get: function (v) { return v.shares; }, cell: function (v) { return v.shares == null ? '—' : '<span' + exactAttr(v.shares) + '>' + esc(fmtCompact(v.shares, '—')) + '</span>'; } },
+    { key: 'engagements', label: '互动', type: 'num', get: function (v) { return v.engagements; }, cell: function (v) { return '<span' + exactAttr(v.engagements) + '>' + esc(fmtCompact(v.engagements, '—')) + '</span>'; } },
+    { key: 'eng_rate', label: '互动率', type: 'num', get: function (v) { return v.eng_rate; }, cell: function (v) { return esc(fmtPct(v.eng_rate, '—')); } },
+    { key: 'language', label: '语言', type: 'str', get: function (v) { return v.language || ''; }, cell: function (v) { return v.language ? '<span title="' + esc(langZhName(v.language)) + '">' + esc(v.language) + '</span>' : '—'; } },
+    { key: 'region', label: '地区', type: 'str', get: function (v) { return v.region || ''; }, cell: function (v) { return esc(v.region || '未知'); } }
+  ];
+  var CHANNEL_COLS = [
+    { key: 'name', label: '达人', type: 'str', get: function (c) { return c.name || ''; }, cell: channelCell },
+    { key: 'platform', label: '平台', type: 'str', get: function (c) { return c.platform || ''; }, cell: function (c) { return '<span class="badge"><span class="badge-dot" aria-hidden="true"></span>' + esc(platformName(c.platform)) + '</span>'; } },
+    { key: 'country', label: '地区', type: 'str', get: function (c) { return c.country || ''; }, cell: function (c) { return c.country ? esc(c.country + (regionZhName(c.country) ? ' · ' + regionZhName(c.country) : '')) : '—'; } },
+    { key: 'subscribers', label: '粉丝', type: 'num', get: function (c) { return c.subscribers; }, cell: function (c) { return '<span' + exactAttr(c.subscribers) + '>' + esc(fmtCompact(c.subscribers, '—')) + '</span>'; } },
+    { key: 'videos', label: '视频数', type: 'num', get: function (c) { return c.videos; }, cell: function (c) { return '<span title="窗口内视频数' + (isNum(c.videos) ? ' · 精确值 ' + fmtInt(c.videos) : '') + '">' + esc(fmtCompact(c.videos, '—')) + '</span>'; } },
+    { key: 'views', label: '播放', type: 'num', get: function (c) { return c.views; }, cell: function (c) { return '<span' + exactAttr(c.views) + '>' + esc(fmtCompact(c.views, '—')) + '</span>'; } },
+    { key: 'likes', label: '点赞', type: 'num', get: function (c) { return c.likes; }, cell: function (c) { return '<span' + exactAttr(c.likes) + '>' + esc(fmtCompact(c.likes, '—')) + '</span>'; } },
+    { key: 'comments', label: '评论', type: 'num', get: function (c) { return c.comments; }, cell: function (c) { return '<span' + exactAttr(c.comments) + '>' + esc(fmtCompact(c.comments, '—')) + '</span>'; } },
+    { key: 'engagements', label: '互动', type: 'num', get: function (c) { return c.engagements; }, cell: function (c) { return '<span' + exactAttr(c.engagements) + '>' + esc(fmtCompact(c.engagements, '—')) + '</span>'; } },
+    { key: 'engagement_rate', label: '互动率', type: 'num', get: function (c) { return c.engagement_rate; }, cell: function (c) { return esc(fmtPct(c.engagement_rate, '—')); } },
+    { key: 'avg_views', label: '平均播放', type: 'num', get: function (c) { return c.avg_views; }, cell: function (c) { return '<span' + exactAttr(c.avg_views) + '>' + esc(fmtCompact(c.avg_views, '—')) + '</span>'; } },
+    { key: 'categories', label: '内容分类', type: 'str', get: function (c) { return Array.isArray(c.categories) ? c.categories.join(' · ') : ''; }, cell: function (c) { var s = Array.isArray(c.categories) ? c.categories.join(' · ') : ''; return s ? '<span class="cell-cats">' + esc(s) + '</span>' : '—'; } }
+  ];
+  function findCol(cols, key) {
+    for (var i = 0; i < cols.length; i++) if (cols[i].key === key) return cols[i];
+    return cols[0];
+  }
+  function buildTableHead(cols, sortKey, sortDir) {
+    return cols.map(function (col) {
+      var active = col.key === sortKey;
+      var ariaSort = active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
+      var ind = active ? (sortDir === 'asc' ? '▲' : '▼') : '↕';
+      return '<th scope="col" class="' + (col.type === 'num' ? 'num' : '') + '" aria-sort="' + ariaSort + '">' +
+        '<button type="button" class="table-sort-btn" data-sort-key="' + esc(col.key) + '" data-active="' + (active ? 'true' : 'false') + '">' +
+        esc(col.label) + '<span class="sort-ind" aria-hidden="true">' + ind + '</span></button></th>';
+    }).join('');
+  }
+  function filteredVideos() {
+    var oid = state.oid;
+    var plat = state.plat;
+    var list = Array.isArray(D.videos) ? D.videos : [];
+    return list.filter(function (v) {
+      if (oid !== 'all' && !(Array.isArray(v.object_ids) && v.object_ids.indexOf(oid) !== -1)) return false;
+      if (plat !== 'all' && v.platform !== plat) return false;
+      return true;
+    });
+  }
+  function filteredChannels(videos) {
+    var keys = new Set();
+    videos.forEach(function (v) { keys.add(v.platform + ':' + v.channel_id); });
+    var list = Array.isArray(D.channels) ? D.channels : [];
+    return list.filter(function (c) { return keys.has(c.key); });
+  }
+  function videoSearchBlob(v) {
+    return [v.title, v.channel_name, v.platform, v.language, langZhName(v.language), langEnName(v.language), v.region,
+      regionZhName(v.region), regionEnName(v.region), v.video_type, v.video_id,
+      Array.isArray(v.hashtags) ? v.hashtags.join(' ') : '', Array.isArray(v.object_ids) ? v.object_ids.join(' ') : ''
+    ].join(' ').toLowerCase();
+  }
+  function channelSearchBlob(c) {
+    return [c.name, c.channel_id, c.platform, c.country, regionZhName(c.country), regionEnName(c.country),
+      Array.isArray(c.categories) ? c.categories.join(' ') : ''
+    ].join(' ').toLowerCase();
+  }
+  function pagerHtml(page, pages, total, q) {
+    return '<div class="pager">' +
+      '<button type="button" class="btn small" data-page-dir="prev"' + (page <= 1 ? ' disabled' : '') + '>上一页</button>' +
+      '<span class="pager-info">第 ' + page + ' / ' + pages + ' 页</span>' +
+      '<button type="button" class="btn small" data-page-dir="next"' + (page >= pages ? ' disabled' : '') + '>下一页</button>' +
+      '</div>' +
+      '<span class="table-summary">共 ' + total + ' 条' + (q ? '（已按关键词筛选）' : '') + ' · 每页 20 条</span>';
+  }
+
+  function refreshVideoTable() {
+    var wrap = document.getElementById('videoTableWrap');
+    if (!wrap) return;
+    var t = state.videoTable;
+    var all = filteredVideos();
+    var q = (t.query || '').trim().toLowerCase();
+    var filtered = q ? all.filter(function (v) { return videoSearchBlob(v).indexOf(q) !== -1; }) : all;
+    var col = findCol(VIDEO_COLS, t.sortKey);
+    var sorted = sortRows(filtered, col.get, t.sortDir);
+    var per = 20;
+    var pages = Math.max(1, Math.ceil(sorted.length / per));
+    if (t.page > pages) t.page = pages;
+    if (t.page < 1) t.page = 1;
+    var slice = sorted.slice((t.page - 1) * per, t.page * per);
+    var thead = buildTableHead(VIDEO_COLS, t.sortKey, t.sortDir);
+    var tbody;
+    if (slice.length) {
+      tbody = slice.map(function (v) {
+        return '<tr>' + VIDEO_COLS.map(function (c) {
+          return '<td class="' + (c.type === 'num' ? 'num' : '') + '">' + c.cell(v) + '</td>';
+        }).join('') + '</tr>';
+      }).join('');
+    } else {
+      tbody = '<tr><td colspan="' + VIDEO_COLS.length + '" class="table-empty">' +
+        (all.length ? '没有匹配搜索条件的视频' : '当前筛选条件下无视频数据') + '</td></tr>';
+    }
+    wrap.innerHTML = '<div class="table-wrap flush"><table class="data-table wide" style="min-width:1180px"><thead><tr>' +
+      thead + '</tr></thead><tbody>' + tbody + '</tbody></table></div>';
+    var footer = document.getElementById('videoTableFooter');
+    if (footer) footer.innerHTML = pagerHtml(t.page, pages, sorted.length, q);
+    var countEl = document.getElementById('videoTableTotal');
+    if (countEl) countEl.textContent = String(sorted.length);
+  }
+  function refreshChannelTable() {
+    var wrap = document.getElementById('channelTableWrap');
+    if (!wrap) return;
+    var t = state.channelTable;
+    var vids = filteredVideos();
+    var all = filteredChannels(vids);
+    var q = (t.query || '').trim().toLowerCase();
+    var filtered = q ? all.filter(function (c) { return channelSearchBlob(c).indexOf(q) !== -1; }) : all;
+    var col = findCol(CHANNEL_COLS, t.sortKey);
+    var sorted = sortRows(filtered, col.get, t.sortDir);
+    var per = 20;
+    var pages = Math.max(1, Math.ceil(sorted.length / per));
+    if (t.page > pages) t.page = pages;
+    if (t.page < 1) t.page = 1;
+    var slice = sorted.slice((t.page - 1) * per, t.page * per);
+    var thead = buildTableHead(CHANNEL_COLS, t.sortKey, t.sortDir);
+    var tbody;
+    if (slice.length) {
+      tbody = slice.map(function (c) {
+        return '<tr>' + CHANNEL_COLS.map(function (colDef) {
+          return '<td class="' + (colDef.type === 'num' ? 'num' : '') + '">' + colDef.cell(c) + '</td>';
+        }).join('') + '</tr>';
+      }).join('');
+    } else {
+      tbody = '<tr><td colspan="' + CHANNEL_COLS.length + '" class="table-empty">' +
+        (all.length ? '没有匹配搜索条件的达人' : '当前筛选条件下无达人数据') + '</td></tr>';
+    }
+    wrap.innerHTML = '<div class="table-wrap flush"><table class="data-table" style="min-width:1080px"><thead><tr>' +
+      thead + '</tr></thead><tbody>' + tbody + '</tbody></table></div>';
+    var footer = document.getElementById('channelTableFooter');
+    if (footer) footer.innerHTML = pagerHtml(t.page, pages, sorted.length, q);
+    var countEl = document.getElementById('channelTableTotal');
+    if (countEl) countEl.textContent = String(sorted.length);
+  }
+  function bindTableEvents(wrapId, footerId, stateObj, refreshFn, cols) {
+    var wrap = document.getElementById(wrapId);
+    var footer = document.getElementById(footerId);
+    if (wrap) {
+      wrap.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-sort-key]');
+        if (!btn) return;
+        var key = btn.getAttribute('data-sort-key');
+        var col = findCol(cols, key);
+        if (stateObj.sortKey === key) {
+          stateObj.sortDir = stateObj.sortDir === 'desc' ? 'asc' : 'desc';
+        } else {
+          stateObj.sortKey = key;
+          stateObj.sortDir = col.type === 'num' ? 'desc' : 'asc';
+        }
+        stateObj.page = 1;
+        hideTip();
+        refreshFn();
+        var nb = document.querySelector('#' + wrapId + ' [data-sort-key="' + key + '"]');
+        if (nb) nb.focus({ preventScroll: true });
+      });
+    }
+    if (footer) {
+      footer.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-page-dir]');
+        if (!btn || btn.disabled) return;
+        var dir = btn.getAttribute('data-page-dir');
+        stateObj.page += dir === 'next' ? 1 : -1;
+        if (stateObj.page < 1) stateObj.page = 1;
+        hideTip();
+        refreshFn();
+      });
+    }
+  }
+  function renderTables() {
+    var sec = document.getElementById('section-tables');
+    var searchSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+    sec.innerHTML =
+      '<div class="section-head"><h2>明细表</h2><span class="section-sub">当前筛选分片的视频与达人原始明细 · 支持关键词搜索、列排序与分页（每页 20 条）</span></div>' +
+      '<article class="card table-card" style="margin-bottom:16px">' +
+      '<div class="card-head"><div><div class="card-title">视频明细（db_video_data）</div>' +
+      '<div class="card-sub">匹配 <span id="videoTableTotal">0</span> 条视频 · 点击表头排序 · 数字列悬停可看精确值</div></div>' +
+      '<div class="table-controls"><label class="search-wrap"><span class="sr-only">搜索视频</span>' + searchSvg +
+      '<input id="videoSearchInput" class="search-input" type="search" placeholder="搜索标题、频道、标签、地区…" value="' + esc(state.videoTable.query) + '"></label></div>' +
+      '</div><div id="videoTableWrap"></div><div class="table-footer" id="videoTableFooter"></div></article>' +
+      '<article class="card table-card">' +
+      '<div class="card-head"><div><div class="card-title">达人明细（db_channel_data）</div>' +
+      '<div class="card-sub">匹配 <span id="channelTableTotal">0</span> 位达人 · 点击表头排序 · 视频数为窗口内发布数</div></div>' +
+      '<div class="table-controls"><label class="search-wrap"><span class="sr-only">搜索达人</span>' + searchSvg +
+      '<input id="channelSearchInput" class="search-input" type="search" placeholder="搜索达人、频道 ID、地区、分类…" value="' + esc(state.channelTable.query) + '"></label></div>' +
+      '</div><div id="channelTableWrap"></div><div class="table-footer" id="channelTableFooter"></div></article>';
+
+    var vInput = document.getElementById('videoSearchInput');
+    if (vInput) vInput.addEventListener('input', function (e) {
+      state.videoTable.query = e.target.value;
+      state.videoTable.page = 1;
+      hideTip();
+      refreshVideoTable();
+    });
+    var cInput = document.getElementById('channelSearchInput');
+    if (cInput) cInput.addEventListener('input', function (e) {
+      state.channelTable.query = e.target.value;
+      state.channelTable.page = 1;
+      hideTip();
+      refreshChannelTable();
+    });
+    bindTableEvents('videoTableWrap', 'videoTableFooter', state.videoTable, refreshVideoTable, VIDEO_COLS);
+    bindTableEvents('channelTableWrap', 'channelTableFooter', state.channelTable, refreshChannelTable, CHANNEL_COLS);
+    refreshVideoTable();
+    refreshChannelTable();
+  }
+
+  /* ======================= Orchestration ======================= */
+  function resetTableState() {
+    state.videoTable = { query: '', sortKey: 'views', sortDir: 'desc', page: 1 };
+    state.channelTable = { query: '', sortKey: 'views', sortDir: 'desc', page: 1 };
+    state.hashtagSort = { key: 'videos', dir: 'desc' };
+  }
+  function computeViewKey() { return state.oid + '|' + state.plat; }
+  function renderAll() {
+    var key = computeViewKey();
+    var view = (D.views && D.views[key]) ? D.views[key] : null;
+    if (!view) {
+      var sec = document.getElementById('section-overview');
+      if (sec) sec.innerHTML = emptyState('无数据源', '当前筛选切片 ' + key + ' 没有预计算视图');
+      return;
+    }
+    state.view = view;
+    hideTip();
+    updateFilterUi(key);
+    renderCooperation(view);
+    renderOverview(view);
+    renderTrend(view);
+    renderDistributions(view);
+    renderTop(view);
+    renderHashtag(view);
+    renderAudience(view);
+    renderTables();
+  }
+  function initResizeObserver() {
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', function () {
+        hideTip();
+        if (state.view && !state.trendShowTable) drawTrend();
+        layoutAllSegmented();
+      });
+      return;
+    }
+    var targets = ['section-trend', 'section-distribution', 'section-audience']
+      .map(function (id) { return document.getElementById(id); })
+      .filter(Boolean);
+    var lastW = {};
+    var raf = 0;
+    var ro = new ResizeObserver(function (entries) {
+      var needTrend = false, needSeg = false;
+      entries.forEach(function (en) {
+        var id = en.target.id;
+        var w = Math.round(en.contentRect.width);
+        if (lastW[id] === w) return;
+        lastW[id] = w;
+        if (id === 'section-trend') needTrend = true;
+        else needSeg = true;
+      });
+      if (!needTrend && !needSeg) return;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(function () {
+        raf = 0;
+        if (needTrend && state.view && !state.trendShowTable) { hideTip(); drawTrend(); }
+        if (needSeg) layoutAllSegmented();
+      });
+    });
+    targets.forEach(function (t) { ro.observe(t); });
+  }
+  function boot() {
+    initTheme();
+    renderStaticHeader();
+    renderDataGaps();
+    buildFilters();
+    renderLLM();
+    renderAll();
+    initResizeObserver();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>
