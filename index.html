@@ -1001,7 +1001,7 @@ table.data-table.compact { min-width: 520px; }
 
     var listHtml;
     if (!accs.length) {
-      listHtml = emptyState('当前筛选下没有匹配到合作达人', '未在 dwh 清洗数据中找到与这些账号 channel_id / handle 一致的记录');
+      listHtml = emptyState('当前筛选下没有匹配到合作达人', '未在内部合作记录数据中找到与这些账号 channel_id / handle 一致的记录');
     } else {
       listHtml = '<div class="coop-list">' + accs.map(function (a) {
         var deals = Array.isArray(a.deals) ? a.deals : [];
